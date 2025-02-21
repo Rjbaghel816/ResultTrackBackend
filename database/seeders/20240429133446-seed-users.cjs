@@ -2,9 +2,9 @@ module.exports = {
   up: async (queryInterface) => {
     await queryInterface.bulkInsert('users', [
       {
-        fullName: 'John Doe',
-        email: 'john@example.com',
-        password: '$2b$10$hashedpassword', // Hash your passwords before seeding
+        fullName: 'Candidate User',
+        email: 'candidate@user.com',
+        password: '$2a$08$kO8SGO.nyNLC/Wg0ACkjw.wBrM963ns72mSljMCAtJLit/SmF.6Y.', // Hash your passwords before seeding
         phone: '1234567890',
         role: 'job_seeker',
         profilePicture: 'profile1.jpg',
@@ -13,9 +13,9 @@ module.exports = {
         updatedAt: new Date()
       },
       {
-        fullName: 'Jane Smith',
-        email: 'jane@example.com',
-        password: '$2b$10$hashedpassword',
+        fullName: 'Recruiter user',
+        email: 'recruiter@user.com',
+        password: '$2a$08$kO8SGO.nyNLC/Wg0ACkjw.wBrM963ns72mSljMCAtJLit/SmF.6Y.',
         phone: '9876543210',
         role: 'recruiter',
         profilePicture: 'profile2.jpg',
