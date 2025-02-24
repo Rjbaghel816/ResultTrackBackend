@@ -19,7 +19,6 @@ const checkRequiredFields = (req, res, next) => {
 
   // Validate data against schema
   const { error } = schema.validate(req.body);
-
   
   if (error) {
     return res.status(400).send({error: true, message: error.details[0].message });
@@ -32,7 +31,8 @@ const checkDuplicateEmail = async (req, res, next) => {
     // Check if email exists
     const emailUser = await User.findOne({
       where: {
-        email: req.body.email
+        email: req.body.email,
+        role: req.body.role
       }
     });
     if (emailUser) {

@@ -1,5 +1,7 @@
 import authRoutes from './auth.routes.js';
 import userRoutes from './user.routes.js';
+import jobRoutes from './jobs.routes.js';
+import applicationsRoutes from './applications.routes.js';
 import userRoute from './userprofileroute.js';
 
 const applyRoutes = (app) => {
@@ -18,6 +20,8 @@ const applyRoutes = (app) => {
   userRoute(app);
   authRoutes(app);
   userRoutes(app);
+  jobRoutes(app);
+  applicationsRoutes(app);
 };
 
 export default applyRoutes;

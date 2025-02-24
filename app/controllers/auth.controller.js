@@ -13,26 +13,11 @@ export const signup = (req, res) => {
     fullName,
     email,
     password: bcrypt.hashSync(password, HASHED_PASSWORD),
-    phoneNumber
+    phoneNumber,
+    role: req.body.role
   })
-    .then(user => {
-      if (req.body.role) {
-        Role.findOne({
-          where: {
-            name: req.body.role
-          },
-          attributes: ['id']
-        }).then(roles => {
-          user.setRoles(roles).then(() => {
-            res.send({error: false, message: SUCCESS_REGISTRATION });
-          });
-        });
-      } else {
-        // user role = 1
-        user.setRoles([1]).then(() => {
-          res.send({error: false, message: SUCCESS_REGISTRATION_USER_ROLE });
-        });
-      }
+    .then(() => {
+      res.send({error: false, message: SUCCESS_REGISTRATION_USER_ROLE });
     })
     .catch(err => {
       res.status(500).send({error: true, message: err.message });
@@ -42,7 +27,8 @@ export const signup = (req, res) => {
 export const signin = async (req, res) => {
   User.findOne({
     where: {
-      email: req.body.email
+      email: req.body.email,
+      role: req.body.role
     }
   })
     .then(async user => {
@@ -61,9 +47,7 @@ export const signin = async (req, res) => {
         });
       }
       // Get user role first
-      const roles = await user.getRoles();
-      const role = roles[0]?.name;
-      const accessToken = await generateToken(user.id, role);
+      const accessToken = await generateToken(user.id, user.role);
       res.status(200).send({
         error: false,
         userId: user.id,
@@ -72,7 +56,7 @@ export const signin = async (req, res) => {
         phoneNumber: user.phoneNumber,
         address: user.address,
         accessToken,
-        roles: role
+        roles: user.role
       });
     })
     .catch(err => res.status(500).send({error: true, message: err.message }));
