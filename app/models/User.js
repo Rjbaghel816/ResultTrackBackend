@@ -10,7 +10,9 @@ export default (sequelize, Sequelize) => {
       allowNull: false 
     },
     profilePicture: { type: Sequelize.STRING, allowNull: true },
-    location: { type: Sequelize.STRING, allowNull: true }
+    location: { type: Sequelize.STRING, allowNull: true },
+    otp: { type: Sequelize.STRING, allowNull: true },
+    otpExpires: { type: Sequelize.DATE, allowNull: true }
   });
 
   return User;

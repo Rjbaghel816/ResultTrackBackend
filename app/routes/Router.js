@@ -2,6 +2,7 @@ import authRoutes from './auth.routes.js';
 import userRoutes from './user.routes.js';
 import jobRoutes from './jobs.routes.js';
 import applicationsRoutes from './applications.routes.js';
+import userRoute from './userprofileroute.js';
 
 const applyRoutes = (app) => {
   // simple route
@@ -15,6 +16,8 @@ const applyRoutes = (app) => {
   
 
   // routes
+
+  userRoute(app);
   authRoutes(app);
   userRoutes(app);
   jobRoutes(app);

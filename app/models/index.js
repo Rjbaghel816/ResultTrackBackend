@@ -11,6 +11,7 @@ import createSavedJobModel from './SavedJob.js';
 import createSubscriptionModel from './Subscription.js';
 import createPaymentModel from './Payment.js';
 import createNotificationModel from './Notification.js';
+import createUserProfileModel from './UserProfile.js'; // Import the UserProfile model
 
 const sequelize = new Sequelize({ ...DB_CONFIG });
 
@@ -27,7 +28,8 @@ const db = {
   subscription: createSubscriptionModel(sequelize, Sequelize),
   payment: createPaymentModel(sequelize, Sequelize),
   notification: createNotificationModel(sequelize, Sequelize),
-  ROLES: ['job_seeker', 'recruiter', 'admin']
+  ROLES: ['job_seeker', 'recruiter', 'admin'],
+  userProfile: createUserProfileModel(sequelize, Sequelize), // Add UserProfile to the db object
 };
 
 // Define Associations
@@ -77,4 +79,7 @@ db.payment.belongsTo(db.jobSeeker, { foreignKey: 'jobSeekerId' });
 db.user.hasMany(db.notification, { foreignKey: 'userId', onDelete: 'CASCADE' });
 db.notification.belongsTo(db.user, { foreignKey: 'userId' });
 
+// Define associations
+db.user.hasOne(db.userProfile, { foreignKey: 'userId', as: 'profile' });
+db.userProfile.belongsTo(db.user, { foreignKey: 'userId', as: 'user' });
 export default db;
