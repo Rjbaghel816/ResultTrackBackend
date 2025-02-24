@@ -1,3 +1,4 @@
+import { Op } from 'sequelize';
 import db from '../models/index.js';
 
 export const createJobs = async (req, res) => {
@@ -22,28 +23,25 @@ export const createJobs = async (req, res) => {
 };
 export const getJobDetails = async (req, res) => {
   try {
-    // const page = 1; 
-    // const limit = 50; 
-    // const order = "ASC"; 
-    // const offset = (page - 1) * limit; 
+    const { title, page = 1, limit = 50 } = req.query; // Default page = 1, limit = 10
 
-    // Jobs fetch karna
+    const whereClause = {};
+    if (title) {
+      whereClause.title = { [Op.like]: `%${title}%` };
+    }
+
+    const offset = (page - 1) * limit;
+
     const jobs = await db.job.findAll({
-      include: [
-        // { model: db.company, attributes: ['name', 'location'] }
-      ]
-      // limit: limit,
-      // offset: offset,
-      // order: [["createdAt", order]], // Sorting applied
+      where: whereClause,
+      limit: parseInt(limit), // Ensure it's a number
+      offset: parseInt(offset)
     });
-    // return res.status(200).json({ jobs, page, limit, order });
+
     return res.status(200).json({ jobs });
   } catch (error) {
     console.error('Error fetching jobs:', error);
-    return res.status(500).json({
-      message: 'An error occurred while fetching jobs',
-      error: error.message
-    });
+    return res.status(500).json({ message: 'Error fetching jobs', error: error.message });
   }
 };
 
