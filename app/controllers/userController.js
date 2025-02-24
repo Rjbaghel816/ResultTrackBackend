@@ -5,7 +5,7 @@ import { HASHED_PASSWORD, PASSWORD_RESET_SUBJECT, PASSWORD_RESET_MESSAGE_TEMPLAT
 import { generateOTP } from '../utils/utils.js';
 import sendEmail from '../utils/email.js';
 
-const { user: USER } = db;
+const { user: USER, jobSeeker: JOB_SEEKER, company: COMPANY } = db;
 
 /**
  * Updates user information.
@@ -22,11 +22,11 @@ const { user: USER } = db;
  */
 export const updateUsers = async (req, res) => {
   try {
-    const { userId } = req;
+    const { id } = req.user;
     const { fullName, phoneNumber, password, address } = req.body;
     const updateFields = { fullName, phoneNumber, address };
     if (password) updateFields.password = bcrypt.hashSync(password, HASHED_PASSWORD);
-    const userUpdated = await USER.update({ ...updateFields }, { where: { id: userId } });
+    const userUpdated = await USER.update({ ...updateFields }, { where: { id } });
     if (!userUpdated) res.status(404).send({ error: true, message: 'Not found' });
 
     res.status(200).send({ error: false, message: 'Request completed' });
@@ -43,8 +43,26 @@ export const updateUsers = async (req, res) => {
  * @returns {Promise<void>} - A promise that resolves once the user details are retrieved and sent in the response.
  */
 export const getUserDetails = async (req, res) => {
-  const { userId, role } = req;
-  const userData = await USER.findOne({ where: { id: userId }, attributes: ['id', 'fullName', 'email'] });
+  const { id, role } = req.user;
+
+  const userData = await USER.findOne(
+    { 
+      where: { id },
+      attributes: ['id', 'fullName', 'email','phone','profilePicture', 'role', 'location'],
+      include: [
+        {
+          model: JOB_SEEKER,
+          attributes: ['resumeUrl', 'skills', 'experience', 'education','work_experience'],
+          required: role === 'job_seeker'
+        },
+        {
+          model: COMPANY,
+          attributes: [ 'website', 'industry', 'location', 'location', 'location'],
+          required: role === 'recruiter'
+        }
+      ]
+    }
+  );
   if (userData) {
     userData.dataValues.role = role;
     return res.status(200).send({error: false, data: userData});

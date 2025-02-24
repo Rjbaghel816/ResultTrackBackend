@@ -9,7 +9,7 @@ const JobUpdateValidation = (req, res, next) => {
     salaryMin: Joi.number().min(0),
     salaryMax: Joi.number().min(0),
     jobType: Joi.string().valid('Full-Time', 'Part-Time', 'Contract'),
-    companyId: Joi.number().min(1),
+    companyId: Joi.number().min(1)
   });
 
   // Validate data against schema

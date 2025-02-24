@@ -3,8 +3,7 @@ import Joi from 'joi';
 const userUpdateValidation = (req, res, next) => {
   // Define validation schema
   const schema = Joi.object({
-    firstName: Joi.string().min(2).max(30),
-    lastName: Joi.string().min(2).max(30),
+    fullName: Joi.string().min(2).max(30),
     country: Joi.string().min(2).max(50),
     state: Joi.string().min(2).max(50),
     city: Joi.string().min(2).max(50),
@@ -14,10 +13,6 @@ const userUpdateValidation = (req, res, next) => {
     shortDescription: Joi.string().max(500),
     phoneNumber: Joi.string().regex(/^\d{10}$/).messages({'string.pattern.base': 'Phone number must have 10 digits.'}),
     skills: Joi.array().items(Joi.string()).min(1)
-
-
-
-    
   });
 
   // Validate data against schema

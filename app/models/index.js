@@ -11,7 +11,6 @@ import createSavedJobModel from './SavedJob.js';
 import createSubscriptionModel from './Subscription.js';
 import createPaymentModel from './Payment.js';
 import createNotificationModel from './Notification.js';
-import createUserProfileModel from './UserProfile.js'; // Import the UserProfile model
 
 const sequelize = new Sequelize({ ...DB_CONFIG });
 
@@ -28,8 +27,7 @@ const db = {
   subscription: createSubscriptionModel(sequelize, Sequelize),
   payment: createPaymentModel(sequelize, Sequelize),
   notification: createNotificationModel(sequelize, Sequelize),
-  ROLES: ['job_seeker', 'recruiter', 'admin'],
-  userProfile: createUserProfileModel(sequelize, Sequelize), // Add UserProfile to the db object
+  ROLES: ['job_seeker', 'recruiter', 'admin']
 };
 
 // Define Associations
@@ -79,7 +77,22 @@ db.payment.belongsTo(db.jobSeeker, { foreignKey: 'jobSeekerId' });
 db.user.hasMany(db.notification, { foreignKey: 'userId', onDelete: 'CASCADE' });
 db.notification.belongsTo(db.user, { foreignKey: 'userId' });
 
-// Define associations
-db.user.hasOne(db.userProfile, { foreignKey: 'userId', as: 'profile' });
-db.userProfile.belongsTo(db.user, { foreignKey: 'userId', as: 'user' });
+
+// Define Associations
+// Users -> JobSeekers & Recruiters
+db.user.hasOne(db.jobSeeker, { foreignKey: 'id', onDelete: 'CASCADE' });
+db.jobSeeker.belongsTo(db.user, { foreignKey: 'id' });
+
+db.user.hasOne(db.recruiter, { foreignKey: 'id', onDelete: 'CASCADE' });
+db.recruiter.belongsTo(db.user, { foreignKey: 'id' });
+
+// User -> Company (through recruiter)
+db.user.hasOne(db.company, { 
+  foreignKey: 'recruiterId',
+  through: db.recruiter 
+});
+db.company.belongsTo(db.user, { 
+  foreignKey: 'recruiterId',
+  through: db.recruiter 
+});
 export default db;

@@ -2,9 +2,9 @@
 import bcrypt from 'bcryptjs';
 import db from '../models/index.js';
 import { generateToken } from '../utils/jwt.js';
-import { SUCCESS_REGISTRATION, SUCCESS_REGISTRATION_USER_ROLE, USER_NOT_FOUND, INVALID_PASSWORD, HASHED_PASSWORD } from '../utils/constant.js';
+import { SUCCESS_REGISTRATION_USER_ROLE, USER_NOT_FOUND, INVALID_PASSWORD, HASHED_PASSWORD } from '../utils/constant.js';
 
-const { user: User, role: Role } = db;
+const { user: User } = db;
 
 export const signup = (req, res) => {
   // Save User to Database
