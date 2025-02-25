@@ -19,7 +19,7 @@ export default (sequelize, Sequelize) => {
       type: Sequelize.ENUM('full-time', 'part-time', 'contract', 'internship'), 
       allowNull: false 
     },
-    status: { type: Sequelize.ENUM('open', 'closed'), allowNull: false },
+    status: { type: Sequelize.ENUM('open', 'closed'), allowNull: false, defaultValue: 'open' },
     requiredSkills: { type: Sequelize.JSON, allowNull: true }, // Example: ["React", "Node.js"]
     experienceRequired: { type: Sequelize.INTEGER, allowNull: true } // Years
   });

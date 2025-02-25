@@ -1,10 +1,9 @@
 {
 	"info": {
-		"_postman_id": "4f1010b9-ed47-438c-bb32-922c849807b2",
+		"_postman_id": "4ebf8346-b8ba-48fe-88b3-8e487497f5ba",
 		"name": "LOH Job Portal API",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-		"_exporter_id": "21993237",
-		"_collection_link": "https://vitabletech.postman.co/workspace/f35a41a5-be1f-4f28-8e90-39891dd609fd/collection/21993237-4f1010b9-ed47-438c-bb32-922c849807b2?action=share&source=collection_link&creator=21993237"
+		"_exporter_id": "41719270"
 	},
 	"item": [
 		{
@@ -272,11 +271,16 @@
 							{
 								"key": "Content-Type",
 								"value": "application/json"
+							},
+							{
+								"key": "x-access-token",
+								"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwicm9sZSI6ImpvYl9zZWVrZXIiLCJpYXQiOjE3NDAzMjk4MTZ9.pUywA_HY3gd1YVXaieo15yHrU22-rkFT_lITTaKeew8",
+								"type": "text"
 							}
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\"jobId\": 1, \"resumeUrl\": \"https://resume-link.com\"}"
+							"raw": "{\r\n    \"jobId\": 1,\r\n    \"jobSeekerId\": 1,\r\n    \"resumeUrl\": \"https://resume-link.com\"\r\n}"
 						},
 						"url": {
 							"raw": "{{base_url}}/api/applications",
@@ -286,6 +290,13 @@
 							"path": [
 								"api",
 								"applications"
+							],
+							"query": [
+								{
+									"key": "",
+									"value": null,
+									"disabled": true
+								}
 							]
 						}
 					},
@@ -299,18 +310,29 @@
 							{
 								"key": "Authorization",
 								"value": "Bearer {{token}}"
+							},
+							{
+								"key": "x-access-token",
+								"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwicm9sZSI6ImpvYl9zZWVrZXIiLCJpYXQiOjE3NDAzMjk4MTZ9.pUywA_HY3gd1YVXaieo15yHrU22-rkFT_lITTaKeew8",
+								"type": "text"
 							}
 						],
 						"url": {
-							"raw": "{{base_url}}/api/applications/job/1",
+							"raw": "{{base_url}}/api/applications/1",
 							"host": [
 								"{{base_url}}"
 							],
 							"path": [
 								"api",
 								"applications",
-								"job",
 								"1"
+							],
+							"query": [
+								{
+									"key": "x-access-token",
+									"value": null,
+									"disabled": true
+								}
 							]
 						}
 					},
@@ -365,11 +387,16 @@
 							{
 								"key": "Content-Type",
 								"value": "application/json"
+							},
+							{
+								"key": "x-access-token",
+								"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwicm9sZSI6ImpvYl9zZWVrZXIiLCJpYXQiOjE3NDAzMjk4MTZ9.pUywA_HY3gd1YVXaieo15yHrU22-rkFT_lITTaKeew8",
+								"type": "text"
 							}
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n    \"title\": \"Software Engineer\",\n    \"description\": \"Job description here\",\n    \"salaryMin\": 50000,\n    \"salaryMax\": 70000,\n    \"jobType\": \"Full-Time\",\n    \"companyId\": 1\n}"
+							"raw": "{\n    \"title\": \"Software Engineer\",\n    \"description\": \"Job description here\",\n    \"salaryRange\": \"50000-70000\",\n    \"recruiterId\":\"2\",\n    \"jobType\": \"Full-Time\",\n    \"companyId\": 1,\n    \"status\":\"open\"\n}"
 						},
 						"url": {
 							"raw": "{{base_url}}/api/jobs",
@@ -386,17 +413,41 @@
 				},
 				{
 					"name": "Get All Jobs",
+					"protocolProfileBehavior": {
+						"disableBodyPruning": true
+					},
 					"request": {
 						"method": "GET",
-						"header": [],
+						"header": [
+							{
+								"key": "x-access-token",
+								"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwicm9sZSI6ImpvYl9zZWVrZXIiLCJpYXQiOjE3NDAzMjk4MTZ9.pUywA_HY3gd1YVXaieo15yHrU22-rkFT_lITTaKeew8",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\"title\": \"Software Engineer\"}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
 						"url": {
-							"raw": "{{base_url}}/api/jobs",
+							"raw": "{{base_url}}/api/jobs?title=Software Engineer",
 							"host": [
 								"{{base_url}}"
 							],
 							"path": [
 								"api",
 								"jobs"
+							],
+							"query": [
+								{
+									"key": "title",
+									"value": "Software Engineer"
+								}
 							]
 						}
 					},
@@ -406,7 +457,13 @@
 					"name": "Get Job By ID",
 					"request": {
 						"method": "GET",
-						"header": [],
+						"header": [
+							{
+								"key": "x-access-token",
+								"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwicm9sZSI6ImpvYl9zZWVrZXIiLCJpYXQiOjE3NDAzMjk4MTZ9.pUywA_HY3gd1YVXaieo15yHrU22-rkFT_lITTaKeew8",
+								"type": "text"
+							}
+						],
 						"url": {
 							"raw": "{{base_url}}/api/jobs/1",
 							"host": [
@@ -428,16 +485,21 @@
 						"header": [
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": " {{token}}"
 							},
 							{
 								"key": "Content-Type",
 								"value": "application/json"
+							},
+							{
+								"key": "x-access-token",
+								"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwicm9sZSI6ImpvYl9zZWVrZXIiLCJpYXQiOjE3NDAzMjk4MTZ9.pUywA_HY3gd1YVXaieo15yHrU22-rkFT_lITTaKeew8",
+								"type": "text"
 							}
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\"title\": \"Senior Software Engineer\"}"
+							"raw": "{\r\n    \"jobId\": 1,\r\n    \"title\": \"software engineer\",\r\n    \"description\": \"senior engineer\",\r\n    \r\n    \"jobType\": \"Full-Time\"\r\n \r\n}\r\n"
 						},
 						"url": {
 							"raw": "{{base_url}}/api/jobs/1",
@@ -448,6 +510,13 @@
 								"api",
 								"jobs",
 								"1"
+							],
+							"query": [
+								{
+									"key": "x-access-token",
+									"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwicm9sZSI6ImpvYl9zZWVrZXIiLCJpYXQiOjE3NDAzMjk4MTZ9.pUywA_HY3gd1YVXaieo15yHrU22-rkFT_lITTaKeew8",
+									"disabled": true
+								}
 							]
 						}
 					},
@@ -461,17 +530,22 @@
 							{
 								"key": "Authorization",
 								"value": "Bearer {{token}}"
+							},
+							{
+								"key": "x-access-token",
+								"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwicm9sZSI6ImpvYl9zZWVrZXIiLCJpYXQiOjE3NDAzMjk4MTZ9.pUywA_HY3gd1YVXaieo15yHrU22-rkFT_lITTaKeew8",
+								"type": "text"
 							}
 						],
 						"url": {
-							"raw": "{{base_url}}/api/jobs/1",
+							"raw": "{{base_url}}/api/jobs/3",
 							"host": [
 								"{{base_url}}"
 							],
 							"path": [
 								"api",
 								"jobs",
-								"1"
+								"3"
 							]
 						}
 					},
