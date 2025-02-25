@@ -3,13 +3,17 @@ import Joi from 'joi';
 const JobUpdateValidation = (req, res, next) => {
   // Define validation schema
   const schema = Joi.object({
-    jobId: Joi.number().required(),
     title: Joi.string().min(3).max(30),
     description: Joi.string().min(3),
     salaryMin: Joi.number().min(0),
     salaryMax: Joi.number().min(0),
-    jobType: Joi.string().valid('Full-Time', 'Part-Time', 'Contract'),
-    companyId: Joi.number().min(1)
+    jobType: Joi.string().valid('full-time', 'part-time', 'contract', 'internship'),
+    companyId: Joi.number().min(1),
+    salaryRange: Joi.string().min(0),
+    location: Joi.string().min(3),
+    status: Joi.string().valid('open', 'closed'),
+    experienceRequired: Joi.number().min(0),
+    requiredSkills: Joi.string().min(3)
   });
 
   // Validate data against schema
@@ -24,11 +28,12 @@ const JobCreateValidation = (req, res, next) => {
     title: Joi.string().min(3).max(30).required(),
     description: Joi.string().min(3).required(),
     salaryRange: Joi.string().min(0).required(),
-    // salaryMax: Joi.number().min(0).required(),
-    jobType: Joi.string().valid('Full-Time', 'Part-Time', 'Contract').required(),
+    location: Joi.string().min(3).required(),
+    jobType: Joi.string().valid('full-time', 'part-time', 'contract', 'internship').required(),
     companyId: Joi.number().min(1).required(),
-    recruiterId: Joi.number().min(1).required(), // Yeh field add kiya gaya hai
-    status: Joi.string().valid('open', 'closed').required() // Yeh field add kiya gaya hai
+    status: Joi.string().valid('open', 'closed').required(),
+    experienceRequired: Joi.number().min(0).required(),
+    requiredSkills: Joi.string().min(3).required()
   });
   
   // Validate data
