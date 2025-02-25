@@ -20,25 +20,94 @@ export const createJobs = async (req, res) => {
 
 export const getJobDetails = async (req, res) => {
   try {
-    const { title, page = 1, limit = 50 } = req.query; // Default page = 1, limit = 10
+    const { 
+      page = 1, 
+      limit = 50, 
+      sort = 'createdAt', 
+      order = 'DESC', 
+      filter = '{}'
+    } = req.query;
 
-    const whereClause = {};
-    if (title) {
-      whereClause.title = { [Op.like]: `%${title}%` };
+    const parsedPage = parseInt(page, 10);
+    const parsedLimit = parseInt(limit, 10);
+    const offset = (parsedPage - 1) * parsedLimit;
+
+    // Parse the filter
+    let parsedFilter = {};
+    try {
+      parsedFilter = JSON.parse(filter);
+    } catch (err) {
+      console.error('Error parsing filter:', err);
+      return res.status(400).json({ 
+        error: true, 
+        message: 'Invalid filter format' 
+      });
     }
 
-    const offset = (page - 1) * limit;
+    // Build where clause with filters
+    const whereClause = {};
+    
+    // Title filter
+    if (parsedFilter.title) {
+      whereClause.title = { [Op.like]: `%${parsedFilter.title}%` };
+    }
 
-    const jobs = await db.job.findAll({
+    // Salary range filter
+    if (parsedFilter.salaryRange) {
+      whereClause.salaryRange = parsedFilter.salaryRange;
+    }
+
+    // Job type filter
+    if (parsedFilter.jobType) {
+      whereClause.jobType = parsedFilter.jobType;
+    }
+
+    // Company filter
+    if (parsedFilter.companyId) {
+      whereClause.companyId = parsedFilter.companyId;
+    }
+
+    const { count, rows: jobs } = await db.job.findAndCountAll({
       where: whereClause,
-      limit: parseInt(limit, 10),
-      offset: parseInt(offset, 10)
+      limit: parsedLimit,
+      offset,
+      order: [[sort, order]],
+      include: [{
+        model: db.company,
+        attributes: ['name', 'location', 'logoUrl']
+      }]
     });
 
-    return res.status(200).json({ jobs });
+    const totalPages = Math.ceil(count / parsedLimit);
+
+    if (parsedPage > totalPages) {
+      return res.status(404).json({ 
+        error: true, 
+        message: 'No data found' 
+      });
+    }
+
+    return res.status(200).json({
+      error: false,
+      message: 'Request completed',
+      data: {
+        jobs,
+        pagination: {
+          currentPage: parsedPage,
+          totalPages,
+          totalJobs: count,
+          limit: parsedLimit
+        }
+      }
+    });
+
   } catch (error) {
     console.error('Error fetching jobs:', error);
-    return res.status(500).json({ message: 'Error fetching jobs', error: error.message });
+    return res.status(500).json({ 
+      error: true, 
+      message: 'Error fetching jobs', 
+      details: error.message 
+    });
   }
 };
 
