@@ -1,8 +1,8 @@
 import db from '../models/index.js';
 
 export const createApplications = async (req, res) => {
-  const { jobId, jobSeekerId, resumeUrl, status } = req.body;
-
+  const { jobId, resumeUrl, status } = req.body;
+  const jobSeekerId = req.user.id;
   try {
     // Check if the job exists
     const job = await db.job.findByPk(jobId);
