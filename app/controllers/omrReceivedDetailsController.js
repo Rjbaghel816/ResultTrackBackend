@@ -1,27 +1,19 @@
 import db from '../models/index.js';
 
-const { omrReceivedDetails: OMRReceivedDetails, course: Course } = db;
+// Destructure with same names as exported from models/index.js
+const { OMRReceivedDetails, omrSendingDetails } = db;
+
 
 // Add OMR Received Details
 export const addOMRReceivedDetails = async (req, res) => {
   try {
     const { courseName, session, receivedDate, status } = req.body;
 
-    // Check if course exists
-    const course = await Course.findOne({ where: { courseName, session } });
-    if (!course) {
-      return res.status(404).json({ 
-        error: true, 
-        message: 'Course not found' 
-      });
-    }
-
-    // Create new record
-    const newDetails = await OMRReceivedDetails.create({
-      courseId: course.id,
-      courseName,
-      session,
-      omrReceivedDate: receivedDate,
+    // ✅ Foreign key dependency ko hata kar direct courseName & session use kiya
+    const newDetails = await db.OMRReceivedDetails.create({
+      courseName, 
+      session, 
+      omrReceivedDate: receivedDate, 
       status: status || 'Received'
     });
 
@@ -32,7 +24,7 @@ export const addOMRReceivedDetails = async (req, res) => {
     });
 
   } catch (err) {
-    console.error('Error adding OMR details:', err);
+    console.error('Error adding OMR details:', err.stack);
     return res.status(500).json({
       error: true,
       message: 'Internal server error',
@@ -45,12 +37,7 @@ export const addOMRReceivedDetails = async (req, res) => {
 export const getAllOMRReceivedDetails = async (req, res) => {
   try {
     const details = await OMRReceivedDetails.findAll({
-      include: {
-        model: Course,
-        as: 'course',
-        attributes: ['courseName', 'session', 'date']
-      },
-      order: [['createdAt', 'DESC']]
+      order: [['createdAt', 'DESC']] // ✅ Fetch without joining omrSendingDetails
     });
 
     return res.status(200).json({
@@ -60,10 +47,11 @@ export const getAllOMRReceivedDetails = async (req, res) => {
     });
 
   } catch (err) {
-    console.error('Error fetching OMR details:', err);
+    console.error('🔥 Error fetching OMR details:', err);
     return res.status(500).json({
       error: true,
-      message: 'Internal server error'
+      message: 'Internal server error',
+      details: err.message
     });
   }
 };
@@ -92,7 +80,7 @@ export const updateOMRReceivedDetails = async (req, res) => {
     });
 
   } catch (err) {
-    console.error('Error updating OMR details:', err);
+    console.error('Error updating OMR details:', err.stack);
     return res.status(500).json({
       error: true,
       message: 'Internal server error'
@@ -123,7 +111,7 @@ export const deleteOMRReceivedDetails = async (req, res) => {
     });
 
   } catch (err) {
-    console.error('Error deleting OMR details:', err);
+    console.error('Error deleting OMR details:', err.stack);
     return res.status(500).json({
       error: true,
       message: 'Internal server error'

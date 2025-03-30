@@ -12,7 +12,7 @@ const router = express.Router();
 router.post('/omr_sending_detail', addOMRSendingDetails);
 router.get('/omr_sending_detail', getAllOMRSendingDetails);
 router.put('/omr_sending_detail:id', updateOMRSendingDetails);
-router.delete('/omr_sending_detail:id', deleteOMRSendingDetails);
+router.delete('/omr_sending_detail/:id', deleteOMRSendingDetails);
 router.post('/courses/bulk', bulkAddCourses);
 
 export default router;
