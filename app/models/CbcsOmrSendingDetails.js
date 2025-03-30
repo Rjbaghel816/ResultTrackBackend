@@ -1,5 +1,5 @@
 export default (sequelize, Sequelize) => {   
-  const OMRReceivedDetails = sequelize.define('omr_received_details', {     
+  const CbcsOMRSendingDetails = sequelize.define('Cbcsomr_sending_details', {     
     id: {       
       type: Sequelize.INTEGER,       
       primaryKey: true,       
@@ -13,19 +13,19 @@ export default (sequelize, Sequelize) => {
       type: Sequelize.STRING,       
       allowNull: false     
     },     
-    omrReceivedDate: {       
+    omrSendingDate: {       
       type: Sequelize.DATE,       
       allowNull: false     
-    },
-    status: {
-      type: Sequelize.ENUM('Received', 'Processing', 'Completed'),
-      defaultValue: 'Received'
-    }
+    },     
+    status: {       
+      type: Sequelize.ENUM('Pending', 'Sent', 'Not Sent'),       
+      defaultValue: 'Pending'     
+    }   
   }, {     
-    tableName: 'omr_received_details',     
-    timestamps: true,
-    paranoid: true // Optional: for soft deletion
+    tableName: 'Cbcsomr_sending_details',     
+    timestamps: true   
   });    
   
-  return OMRReceivedDetails; 
+  return CbcsOMRSendingDetails; 
 };
+  
