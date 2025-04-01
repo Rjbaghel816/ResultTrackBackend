@@ -1,6 +1,7 @@
 import db from '../models/index.js';
 
 // Destructure with same names as exported from models/index.js
+// eslint-disable-next-line no-unused-vars
 const { OMRReceivedDetails, omrSendingDetails } = db;
 
 

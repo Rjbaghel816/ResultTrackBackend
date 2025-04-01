@@ -1,38 +1,16 @@
 import jwt from 'jsonwebtoken';
-import { config } from 'dotenv';
+import { JWT_SECRET, TOKEN_EXPIRATION } from './constant.js';
 
-config();
+export const generateToken = (userId, role) => jwt.sign(
+  { id: userId, role },
+  JWT_SECRET,
+  { expiresIn: TOKEN_EXPIRATION }
+);
 
-const jwtOptions = {
-  secret: process.env.JWT_SECRET,
-  jwtOptions: {
-    algorithm: 'HS256'
+export const verifyToken = (token) => {
+  try {
+    return jwt.verify(token, JWT_SECRET);
+  } catch (err) {
+    throw new Error('Invalid token');
   }
 };
-
-/**
- * Generates a JWT token for the given user ID.
- * @param {string} userId - The ID of the user.
- * @returns {Promise<string>} - A promise that resolves to the generated token.
- * @throws {Error} - If there is an error while generating the token.
- */
-export const generateToken = (userId, role) => new Promise((resolve, reject) => {
-  try {
-    const token = jwt.sign({ id: userId, role }, jwtOptions.secret, jwtOptions.jwtOptions);
-    resolve(token);
-  } catch (err) {
-    reject(err);
-  }
-});
-
-/**
- * Verifies the given token and resolves with the decoded user ID if the token is valid.
- * @param {string} token - The token to be verified.
- * @returns {Promise<string|boolean>} - A promise that resolves with the decoded user ID if the token is valid, or false otherwise.
- */
-export const verifyTokens = (token) => new Promise((resolve) => {
-  jwt.verify(token, jwtOptions.secret, (err, decoded) => {
-    if (err) resolve(false);
-    resolve({userId: decoded.id, role: decoded.role});
-  });
-});

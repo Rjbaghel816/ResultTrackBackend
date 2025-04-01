@@ -6,6 +6,7 @@ import OMRReceivedDetails from './OMRReceivedDetails.js';
 import CbcsCourse from './CbcsCourse.js';
 import CbcsOMRReceivedDetails from './CbcsOMRReceivedDetails.js';
 import CbcsOMRSendingDetails from './CbcsOmrSendingDetails.js';
+import UserModel from './User.js'; // Added this line
 
 const sequelize = new Sequelize(DB_CONFIG.database, DB_CONFIG.username, DB_CONFIG.password, {
   host: DB_CONFIG.host,
@@ -26,22 +27,13 @@ db.OMRReceivedDetails = OMRReceivedDetails(sequelize, Sequelize);
 db.Cbcscourse = CbcsCourse(sequelize, Sequelize);
 db.CbcsomrSendingDetails = CbcsOMRSendingDetails(sequelize, Sequelize);
 db.CbcsOMRReceivedDetails = CbcsOMRReceivedDetails(sequelize, Sequelize);
+db.User = UserModel(sequelize, Sequelize); // Added this line
 
 // Define associations
 db.course.hasMany(db.omrSendingDetails, { foreignKey: 'courseId' });
 db.omrSendingDetails.belongsTo(db.course, { foreignKey: 'courseId' });
-//--------------------
-// In your models/index.js, add these associations:
+
 db.Cbcscourse.hasMany(db.CbcsomrSendingDetails, { foreignKey: 'courseId' });
 db.CbcsomrSendingDetails.belongsTo(db.Cbcscourse, { foreignKey: 'courseId' });
-
-
-// OMRReceivedDetails belongs to OMRSendingDetails
-// db.OMRReceivedDetails.belongsTo(db.omrSendingDetails, { foreignKey: 'courseId' });
-
-// // OMRSendingDetails has many OMRReceivedDetails
-// db.omrSendingDetails.hasMany(db.OMRReceivedDetails, { foreignKey: 'courseId' });
-
-
 
 export default db;
