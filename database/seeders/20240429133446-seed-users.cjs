@@ -7,7 +7,7 @@ module.exports = {
     
     await queryInterface.bulkInsert('users', [
       {
-        email: 'candidate@user.com',
+        email: 'jiwaji@user.com',
         password: hashedPassword,
         role: 'job_seeker',
         createdAt: new Date(),
