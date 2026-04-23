@@ -14,8 +14,30 @@ const app = express();
 
 app.use(express.json());
 app.use(cors());
-// Sync database
-db.sequelize.sync();
+
+// Sync database and run seeders
+async function initializeDatabase() {
+  try {
+    await db.sequelize.sync();
+    console.log('Database synced successfully');
+    
+    // Run seeders in development
+    if (process.env.NODE_ENV === 'development') {
+      const { exec } = await import('child_process');
+      exec('npm run seed', (error, stdout, stderr) => {
+        if (error) {
+          console.log('Seeders already run or skipped');
+        } else {
+          console.log('Database seeded successfully');
+        }
+      });
+    }
+  } catch (error) {
+    console.error('Database initialization error:', error);
+  }
+}
+
+initializeDatabase();
 
 // Routes
 app.use('/api', omrReceivedRoutes);
@@ -27,7 +49,7 @@ app.use('/api', CbcscourseRoutes);
 app.use('/api', CbcsomrSendingDetailsRoutes);
 app.use('/api/auth', authRoutes);
 
-const PORT = process.env.PORT || 5001;
+const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}.`);
 });

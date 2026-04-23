@@ -1,4 +1,4 @@
-import authRoutes from './auth.routes.js';
+import authRoutes from './authRoutes.js';
 import userRoutes from './user.routes.js';
 
 const applyRoutes = (app) => {
@@ -14,7 +14,7 @@ const applyRoutes = (app) => {
 
   // routes
 
-  authRoutes(app);
+  app.use('/api/auth', authRoutes);
   userRoutes(app);
 };
 

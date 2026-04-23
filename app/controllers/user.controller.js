@@ -16,10 +16,10 @@ export const login = async (req, res) => {
       return res.status(400).json({ error: true, message: errors.array() });
     }
 
-    // Fix: Use 'email' instead of 'username'
+    // Fix: Use 'email' and ensure it's trimmed/lowercase
     const { email, password } = req.body;
+    console.log('Login attempt for email:', email);
 
-    // Check if email and password are provided
     if (!email || !password) {
       return res.status(400).json({
         error: true,
@@ -27,11 +27,17 @@ export const login = async (req, res) => {
       });
     }
 
+    const normalizedEmail = email.trim().toLowerCase();
+
     // Find user by email
-    const user = await User.findOne({ where: { email } });
+    const user = await User.findOne({ 
+      where: { email: normalizedEmail } 
+    });
+
+    console.log('User found in DB:', user ? 'Yes' : 'No');
 
     if (!user) {
-      return res.status(404).json({ error: true, message: USER_NOT_FOUND });
+      return res.status(401).json({ error: true, message: USER_NOT_FOUND });
     }
 
     // Verify password

@@ -11,7 +11,7 @@ const router = express.Router();
 // Routes
 router.post('/Cbcsomr_sending_detail', CbcsaddOMRSendingDetails);
 router.get('/Cbcsomr_sending_detail', CbcsgetAllOMRSendingDetails);
-router.put('/Cbcsomr_sending_detail:id', CbcsupdateOMRSendingDetails);
+router.put('/Cbcsomr_sending_detail/:id', CbcsupdateOMRSendingDetails);
 router.delete('/Cbcsomr_sending_detail/:id', CbcsdeleteOMRSendingDetails);
 router.post('/Cbcscourses/bulk', CbcsbulkAddCourses);
 
