@@ -8,6 +8,7 @@ import omrReceivedRoutes from './routes/omrReceivedDetailsRoutes.js';
 import CbcscourseRoutes from './routes/CbcscourseRoutes.js';
 import CbcsomrSendingDetailsRoutes from './routes/CbcsomrSendingDetailsRoutes.js';
 import CbcsomrReceivedRoutes from './routes/CbcsomrReceivedDetailsRoutes.js';
+import resultRoutes from './routes/resultRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 
 const app = express();
@@ -47,6 +48,7 @@ app.use('/api', omrSendingDetailsRoutes);
 app.use('/api', CbcsomrReceivedRoutes);
 app.use('/api', CbcscourseRoutes);
 app.use('/api', CbcsomrSendingDetailsRoutes);
+app.use('/api', resultRoutes);
 app.use('/api/auth', authRoutes);
 
 const PORT = process.env.PORT || 5000;
