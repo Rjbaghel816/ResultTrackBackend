@@ -16,4 +16,7 @@ const DB_CONFIG = {
     idle: parseInt(process.env.DB_POOL_IDLE, 10)
   }
 };
+
+console.log(`🔌 Attempting to connect to database "${DB_CONFIG.database}" on "${DB_CONFIG.host}" as user "${DB_CONFIG.username}"`);
+
 export default DB_CONFIG;

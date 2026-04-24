@@ -7,14 +7,22 @@ export default (sequelize, Sequelize) => {
     },
     resultId: {
       type: Sequelize.INTEGER,
-      allowNull: false
+      allowNull: true
+    },
+    omrReceivedId: {
+      type: Sequelize.INTEGER,
+      allowNull: true
+    },
+    cbcsOmrReceivedId: {
+      type: Sequelize.INTEGER,
+      allowNull: true
     },
     text: {
       type: Sequelize.TEXT,
       allowNull: false
     },
     role: {
-      type: Sequelize.ENUM('COORDINATOR', 'RESULT_ADMIN'),
+      type: Sequelize.ENUM('COORDINATOR', 'RESULT_ADMIN', 'RESULT_CREATOR'),
       allowNull: false
     }
   }, {

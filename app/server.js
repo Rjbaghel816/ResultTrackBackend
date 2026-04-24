@@ -19,6 +19,8 @@ app.use(cors());
 // Sync database and run seeders
 async function initializeDatabase() {
   try {
+    await db.sequelize.authenticate();
+    console.log('Database connection has been established successfully.');
     await db.sequelize.sync();
     console.log('Database synced successfully');
     

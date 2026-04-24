@@ -21,13 +21,17 @@ export default (sequelize, Sequelize) => {
       type: Sequelize.STRING,
       allowNull: true
     },
+    omrReceivedDate: {
+      type: Sequelize.DATE,
+      allowNull: true
+    },
     type: {
       type: Sequelize.ENUM('CBCS', 'NON_CBCS'),
       allowNull: false,
       defaultValue: 'NON_CBCS'
     },
     status: {
-      type: Sequelize.ENUM('OMR Not Received', 'Result In Process'),
+      type: Sequelize.ENUM('Pending', 'OMR Not Received', 'Result In Process', 'Issue Raised', 'Resolved'),
       allowNull: false,
       defaultValue: 'OMR Not Received'
     },

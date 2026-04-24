@@ -81,17 +81,50 @@ export const createResult = async (req, res) => {
 
 export const getAllResults = async (_req, res) => {
   try {
-    const results = await Result.findAll({
-      include: includeRemarks,
-      order: orderByOldest
+    console.log('Fetching all records from omr_received_details...');
+    
+    // RAW QUERY TEST: Verify database accessibility directly
+    try {
+      const [rawResults] = await db.sequelize.query('SELECT * FROM omr_received_details LIMIT 1');
+      console.log('✅ Raw SQL Test Success. Sample row:', rawResults[0]);
+    } catch (rawError) {
+      console.error('❌ Raw SQL Test Failed:', rawError.message);
+    }
+
+    // Safety check: ensure Remark model is available in db
+    const include = db.Remark ? [
+      {
+        model: db.Remark,
+        as: 'remarks',
+        attributes: ['id', 'text', 'role', 'createdAt'],
+        required: false
+      }
+    ] : [];
+
+    const results = await db.OMRReceivedDetails.findAll({
+      include: include,
+      order: [['createdAt', 'DESC']]
     });
+
+    console.log(`Successfully fetched ${results.length} records.`);
     return res.status(200).json({ success: true, data: results });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: 'Failed to fetch results',
-      details: process.env.NODE_ENV === 'development' ? error.message : undefined
-    });
+    console.error('🔥 Backend Model Query Failed, attempting RAW fallback...', error.message);
+    
+    try {
+      // FALLBACK: Direct SQL if model/association is broken
+      const [rawResults] = await db.sequelize.query('SELECT * FROM omr_received_details ORDER BY createdAt DESC');
+      console.log('✅ Raw Fallback Success');
+      return res.status(200).json({ success: true, data: rawResults, isRaw: true });
+    } catch (rawError) {
+      console.error('🔥 CRITICAL: Raw Fallback also failed!', rawError.message);
+      return res.status(500).json({
+        success: false,
+        message: 'Database query failed completely',
+        error: rawError.message,
+        stack: rawError.stack
+      });
+    }
   }
 };
 
@@ -314,5 +347,87 @@ export const getResultById = async (req, res) => {
       message: 'Failed to fetch result',
       details: process.env.NODE_ENV === 'development' ? error.message : undefined
     });
+  }
+};
+
+export const raiseIssue = async (req, res) => {
+  const tx = await db.sequelize.transaction();
+  try {
+    const { id, remark } = req.body;
+    
+    // Try finding in different models
+    let record = await Result.findByPk(id, { transaction: tx });
+    let modelType = 'RESULT';
+
+    if (!record) {
+      record = await db.OMRReceivedDetails.findByPk(id, { transaction: tx });
+      modelType = 'OMR';
+    }
+    if (!record) {
+      record = await db.CbcsOMRReceivedDetails.findByPk(id, { transaction: tx });
+      modelType = 'CBCS_OMR';
+    }
+    
+    if (!record) {
+      await tx.rollback();
+      return res.status(404).json({ success: false, message: 'Record not found' });
+    }
+
+    await record.update({ status: 'Issue Raised' }, { transaction: tx });
+    
+    // Create remark with correct foreign key
+    const remarkData = { text: String(remark).trim(), role: 'RESULT_CREATOR' };
+    if (modelType === 'RESULT') remarkData.resultId = id;
+    else if (modelType === 'OMR') remarkData.omrReceivedId = id;
+    else if (modelType === 'CBCS_OMR') remarkData.cbcsOmrReceivedId = id;
+
+    await Remark.create(remarkData, { transaction: tx });
+    await tx.commit();
+
+    return res.status(200).json({ success: true, message: 'Issue raised successfully' });
+  } catch (error) {
+    await tx.rollback();
+    return res.status(500).json({ success: false, message: 'Failed to raise issue', details: error.message });
+  }
+};
+
+export const resolveIssue = async (req, res) => {
+  const tx = await db.sequelize.transaction();
+  try {
+    const { id, remark } = req.body;
+    
+    let record = await Result.findByPk(id, { transaction: tx });
+    let modelType = 'RESULT';
+
+    if (!record) {
+      record = await db.OMRReceivedDetails.findByPk(id, { transaction: tx });
+      modelType = 'OMR';
+    }
+    if (!record) {
+      record = await db.CbcsOMRReceivedDetails.findByPk(id, { transaction: tx });
+      modelType = 'CBCS_OMR';
+    }
+    
+    if (!record) {
+      await tx.rollback();
+      return res.status(404).json({ success: false, message: 'Record not found' });
+    }
+
+    // After resolve, move back to Processing (for OMR) or Resolved (for Result)
+    const nextStatus = (modelType === 'RESULT') ? 'Resolved' : 'Processing';
+    await record.update({ status: nextStatus }, { transaction: tx });
+    
+    const remarkData = { text: remark || 'Issue Resolved', role: 'RESULT_ADMIN' };
+    if (modelType === 'RESULT') remarkData.resultId = id;
+    else if (modelType === 'OMR') remarkData.omrReceivedId = id;
+    else if (modelType === 'CBCS_OMR') remarkData.cbcsOmrReceivedId = id;
+
+    await Remark.create(remarkData, { transaction: tx });
+    await tx.commit();
+
+    return res.status(200).json({ success: true, message: 'Issue resolved successfully' });
+  } catch (error) {
+    await tx.rollback();
+    return res.status(500).json({ success: false, message: 'Failed to resolve issue', details: error.message });
   }
 };

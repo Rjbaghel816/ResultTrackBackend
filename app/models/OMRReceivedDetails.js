@@ -19,7 +19,7 @@ export default (sequelize, Sequelize) => {
     },
    
     status: {
-      type: Sequelize.ENUM('Received', 'Processing', 'Completed'),
+      type: Sequelize.ENUM('Received', 'Processing', 'Completed', 'Issue Raised', 'Resolved'),
       defaultValue: 'Received'
     }
   }, {     

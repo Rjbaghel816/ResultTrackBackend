@@ -38,7 +38,18 @@ export const addOMRReceivedDetails = async (req, res) => {
 export const getAllOMRReceivedDetails = async (req, res) => {
   try {
     const details = await OMRReceivedDetails.findAll({
-      order: [['createdAt', 'DESC']] // ✅ Fetch without joining omrSendingDetails
+      include: [
+        {
+          model: db.Remark,
+          as: 'remarks',
+          attributes: ['id', 'text', 'role', 'createdAt'],
+          required: false
+        }
+      ],
+      order: [
+        ['createdAt', 'DESC'],
+        [{ model: db.Remark, as: 'remarks' }, 'createdAt', 'ASC']
+      ]
     });
 
     return res.status(200).json({

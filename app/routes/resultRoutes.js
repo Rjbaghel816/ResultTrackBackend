@@ -9,13 +9,17 @@ import {
   markCompleted,
   addRemarkToResult,
   checkResult,
-  getResultById
+  getResultById,
+  raiseIssue,
+  resolveIssue
 } from '../controllers/resultController.js';
 
 const router = express.Router();
 
 router.get('/results/check', checkResult);
 router.get('/results/:id', getResultById);
+router.post('/results/raise-issue', raiseIssue);
+router.post('/results/resolve', resolveIssue);
 router.post('/results', createResult);
 router.get('/results', getAllResults);
 router.get('/results/admin-dashboard', getResultAdminDashboard);
