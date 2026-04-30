@@ -31,7 +31,7 @@ export default (sequelize, Sequelize) => {
       defaultValue: 'NON_CBCS'
     },
     status: {
-      type: Sequelize.ENUM('OMR_NOT_RECEIVED', 'IN_PROCESS', 'DONE', 'ISSUE_RAISED', 'RESOLVED'),
+      type: Sequelize.STRING(50),
       allowNull: false,
       defaultValue: 'OMR_NOT_RECEIVED'
     },

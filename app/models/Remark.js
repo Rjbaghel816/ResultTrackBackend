@@ -17,6 +17,10 @@ export default (sequelize, Sequelize) => {
       type: Sequelize.INTEGER,
       allowNull: true
     },
+    issueId: {
+      type: Sequelize.INTEGER,
+      allowNull: true
+    },
     text: {
       type: Sequelize.TEXT,
       allowNull: false

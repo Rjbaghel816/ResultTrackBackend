@@ -1,8 +1,16 @@
 import db from '../models/index.js';
 
-const { ResultIssue, course: Course } = db;
+const { ResultIssue, course: Course, Remark } = db;
 
-// Get all issues with course details
+const includeIssueRemarks = [
+  {
+    model: Remark,
+    as: 'remarks',
+    attributes: ['id', 'text', 'role', 'createdAt'],
+    required: false
+  }
+];
+
 export const getAllIssues = async (req, res) => {
   try {
     const issues = await ResultIssue.findAll({
@@ -11,12 +19,11 @@ export const getAllIssues = async (req, res) => {
           model: Course,
           as: 'course',
           attributes: ['id', 'courseName', 'session']
-        }
+        },
+        ...includeIssueRemarks
       ],
       order: [['createdAt', 'DESC']]
     });
-
-    console.log("Issues from DB:", issues);
 
     return res.status(200).json({
       success: true,
@@ -43,7 +50,8 @@ export const getIssueById = async (req, res) => {
           model: Course,
           as: 'course',
           attributes: ['id', 'courseName', 'session']
-        }
+        },
+        ...includeIssueRemarks
       ]
     });
 
@@ -68,7 +76,7 @@ export const getIssueById = async (req, res) => {
   }
 };
 
-// Update issue (reply and resolve)
+// Update issue (reply and resolve) - APPENDS new remark to history, never overwrites
 export const updateIssue = async (req, res) => {
   try {
     const { id } = req.params;
@@ -83,13 +91,9 @@ export const updateIssue = async (req, res) => {
       });
     }
 
-    // Update the issue
+    // Update status if provided
     const updateData = {};
-    if (replyRemark !== undefined) {
-      updateData.replyRemark = replyRemark;
-    }
     if (status !== undefined) {
-      // Validate status
       if (!['Pending', 'Resolved'].includes(status)) {
         return res.status(400).json({
           success: false,
@@ -99,16 +103,33 @@ export const updateIssue = async (req, res) => {
       updateData.status = status;
     }
 
-    await issue.update(updateData);
+    // ALWAYS update replyRemark field for backward compat (latest remark)
+    if (replyRemark !== undefined) {
+      updateData.replyRemark = replyRemark;
+    }
 
-    // Fetch updated issue with course details
+    if (Object.keys(updateData).length > 0) {
+      await issue.update(updateData);
+    }
+
+    // APPEND new remark to Remark history table (never overwrite)
+    if (replyRemark && String(replyRemark).trim()) {
+      await Remark.create({
+        issueId: id,
+        text: String(replyRemark).trim(),
+        role: 'RESULT_ADMIN'
+      });
+    }
+
+    // Fetch updated issue with course + full remarks history
     const updatedIssue = await ResultIssue.findByPk(id, {
       include: [
         {
           model: Course,
           as: 'course',
           attributes: ['id', 'courseName', 'session']
-        }
+        },
+        ...includeIssueRemarks
       ]
     });
 
@@ -127,7 +148,7 @@ export const updateIssue = async (req, res) => {
   }
 };
 
-// Create new issue
+// Create new issue - also stores initial remark in history
 export const createIssue = async (req, res) => {
   try {
     const { courseId, remark, status } = req.body;
@@ -146,13 +167,21 @@ export const createIssue = async (req, res) => {
       status: status || 'Pending'
     });
 
+    // Store initial remark in history table
+    await Remark.create({
+      issueId: issue.id,
+      text: String(remark).trim(),
+      role: 'COORDINATOR'
+    });
+
     const issueWithCourse = await ResultIssue.findByPk(issue.id, {
       include: [
         {
           model: Course,
           as: 'course',
           attributes: ['id', 'courseName', 'session']
-        }
+        },
+        ...includeIssueRemarks
       ]
     });
 

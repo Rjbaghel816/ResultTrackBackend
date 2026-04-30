@@ -189,7 +189,7 @@ async function autoSeedResultIssues() {
           courseId: 1,
           remark: 'OMR sheet not matched with student records',
           replyRemark: null,
-          status: 'OPEN',
+          status: 'Pending',
           createdAt: new Date('2024-03-15'),
           updatedAt: new Date('2024-03-15')
         },
@@ -197,7 +197,7 @@ async function autoSeedResultIssues() {
           courseId: 2,
           remark: 'Marks mismatch between OMR and manual calculation',
           replyRemark: null,
-          status: 'OPEN',
+          status: 'Pending',
           createdAt: new Date('2024-03-18'),
           updatedAt: new Date('2024-03-18')
         },
@@ -205,7 +205,7 @@ async function autoSeedResultIssues() {
           courseId: 3,
           remark: 'Student enrollment number not found in system',
           replyRemark: null,
-          status: 'OPEN',
+          status: 'Pending',
           createdAt: new Date('2024-03-20'),
           updatedAt: new Date('2024-03-20')
         },
@@ -213,7 +213,7 @@ async function autoSeedResultIssues() {
           courseId: 1,
           remark: 'Duplicate entry for same student in different courses',
           replyRemark: null,
-          status: 'OPEN',
+          status: 'Pending',
           createdAt: new Date('2024-03-22'),
           updatedAt: new Date('2024-03-22')
         },
@@ -221,7 +221,7 @@ async function autoSeedResultIssues() {
           courseId: 2,
           remark: 'Missing signature on OMR sheet',
           replyRemark: null,
-          status: 'OPEN',
+          status: 'Pending',
           createdAt: new Date('2024-03-25'),
           updatedAt: new Date('2024-03-25')
         },
@@ -229,7 +229,7 @@ async function autoSeedResultIssues() {
           courseId: 3,
           remark: 'Incorrect roll number format',
           replyRemark: null,
-          status: 'OPEN',
+          status: 'Pending',
           createdAt: new Date('2024-03-28'),
           updatedAt: new Date('2024-03-28')
         },
@@ -237,7 +237,7 @@ async function autoSeedResultIssues() {
           courseId: 1,
           remark: 'Subject code mismatch in result entry',
           replyRemark: null,
-          status: 'OPEN',
+          status: 'Pending',
           createdAt: new Date('2024-04-01'),
           updatedAt: new Date('2024-04-01')
         },
@@ -245,7 +245,7 @@ async function autoSeedResultIssues() {
           courseId: 2,
           remark: 'Practical marks not uploaded',
           replyRemark: null,
-          status: 'OPEN',
+          status: 'Pending',
           createdAt: new Date('2024-04-05'),
           updatedAt: new Date('2024-04-05')
         }

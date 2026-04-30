@@ -1,6 +1,6 @@
 import db from '../models/index.js';
 
-const { Result, Remark } = db;
+const { Result, Remark, ResultIssue, course: Course } = db;
 
 const includeRemarks = [
   {
@@ -164,20 +164,56 @@ export const getResultAdminDashboard = async (_req, res) => {
 // Bulk mark results as complete (works with OMRReceivedDetails table)
 export const markResultsComplete = async (req, res) => {
   try {
+    console.log('📥 [markResultsComplete] REQ BODY:', JSON.stringify(req.body));
+
     const { ids } = req.body;
-    
+
     if (!Array.isArray(ids) || ids.length === 0) {
       return res.status(400).json({
         success: false,
-        message: 'Please provide at least one result ID'
+        message: 'Please provide at least one result ID (ids must be a non-empty array)'
       });
     }
 
-    // Update all selected OMR received details to Completed status
+    // Normalise: frontend may send [1,2,3] OR [{ id: 1, date: ... }]
+    const normalizedIds = ids
+      .map((item) => {
+        if (typeof item === 'object' && item !== null) return Number(item.id);
+        return Number(item);
+      })
+      .filter((id) => Number.isInteger(id) && id > 0);
+
+    console.log('🔢 [markResultsComplete] Normalized IDs:', normalizedIds);
+
+    if (normalizedIds.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'No valid integer IDs found in request'
+      });
+    }
+
+    // Verify at least one record exists before updating
+    const existing = await db.OMRReceivedDetails.findAll({
+      where: { id: normalizedIds },
+      attributes: ['id']
+    });
+
+    if (existing.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: `No OMR records found for IDs: ${normalizedIds.join(', ')}`
+      });
+    }
+
+    const foundIds = existing.map((r) => r.id);
+    console.log('✅ [markResultsComplete] Records found:', foundIds);
+
     const [updatedCount] = await db.OMRReceivedDetails.update(
-      { status: 'Completed' },
-      { where: { id: ids } }
+      { status: 'Done' },
+      { where: { id: foundIds } }
     );
+
+    console.log(`✅ [markResultsComplete] Updated ${updatedCount} record(s).`);
 
     return res.status(200).json({
       success: true,
@@ -185,6 +221,8 @@ export const markResultsComplete = async (req, res) => {
       updatedCount
     });
   } catch (error) {
+    console.error('❌ [markResultsComplete] MARK COMPLETE ERROR:', error.message);
+    console.error(error.stack);
     return res.status(500).json({
       success: false,
       message: 'Failed to mark results as complete',
@@ -192,6 +230,7 @@ export const markResultsComplete = async (req, res) => {
     });
   }
 };
+
 
 // Get results by status (for filtering)
 export const getResultsByStatus = async (req, res) => {
@@ -458,84 +497,128 @@ export const getResultById = async (req, res) => {
   }
 };
 
+// Helper to find record in any of the 3 main models
+const findRecordInAnyModel = async (id, tx) => {
+  const numericId = Number(id);
+  if (isNaN(numericId)) return { record: null, modelType: null };
+
+  let record = await Result.findByPk(numericId, { transaction: tx });
+  if (record) return { record, modelType: 'RESULT' };
+
+  record = await db.OMRReceivedDetails.findByPk(numericId, { transaction: tx });
+  if (record) return { record, modelType: 'OMR' };
+
+  record = await db.CbcsOMRReceivedDetails.findByPk(numericId, { transaction: tx });
+  if (record) return { record, modelType: 'CBCS_OMR' };
+
+  return { record: null, modelType: null };
+};
+
 export const raiseIssue = async (req, res) => {
-  const tx = await db.sequelize.transaction();
   try {
     const { id, remark } = req.body;
-    
-    // Try finding in different models
-    let record = await Result.findByPk(id, { transaction: tx });
-    let modelType = 'RESULT';
+    console.log("📥 [raiseIssue] REQ BODY:", req.body);
 
-    if (!record) {
-      record = await db.OMRReceivedDetails.findByPk(id, { transaction: tx });
-      modelType = 'OMR';
-    }
-    if (!record) {
-      record = await db.CbcsOMRReceivedDetails.findByPk(id, { transaction: tx });
-      modelType = 'CBCS_OMR';
-    }
-    
-    if (!record) {
-      await tx.rollback();
-      return res.status(404).json({ success: false, message: 'Record not found' });
-    }
+    if (!id) return res.status(400).json({ success: false, message: 'ID is required' });
 
-    await record.update({ status: 'Issue Raised' }, { transaction: tx });
-    
-    // Create remark with correct foreign key
-    const remarkData = { text: String(remark).trim(), role: 'RESULT_CREATOR' };
-    if (modelType === 'RESULT') remarkData.resultId = id;
-    else if (modelType === 'OMR') remarkData.omrReceivedId = id;
-    else if (modelType === 'CBCS_OMR') remarkData.cbcsOmrReceivedId = id;
+    await db.sequelize.transaction(async (tx) => {
+      const { record, modelType } = await findRecordInAnyModel(id, tx);
+      
+      if (!record) {
+        throw new Error('Record not found');
+      }
 
-    await Remark.create(remarkData, { transaction: tx });
-    await tx.commit();
+      const issueStatus = (modelType === 'RESULT') ? 'ISSUE_RAISED' : 'Issue Raised';
+      await record.update({ status: issueStatus }, { transaction: tx });
+      
+      const trimmedRemark = String(remark || 'Issue Raised').trim();
+      const remarkData = { text: trimmedRemark, role: 'RESULT_CREATOR' };
+      if (modelType === 'RESULT') remarkData.resultId = id;
+      else if (modelType === 'OMR') remarkData.omrReceivedId = id;
+      else if (modelType === 'CBCS_OMR') remarkData.cbcsOmrReceivedId = id;
+
+      await Remark.create(remarkData, { transaction: tx });
+    });
 
     return res.status(200).json({ success: true, message: 'Issue raised successfully' });
   } catch (error) {
-    await tx.rollback();
-    return res.status(500).json({ success: false, message: 'Failed to raise issue', details: error.message });
+    console.error("🔥 [raiseIssue] ERROR:", error);
+    const status = error.message === 'Record not found' ? 404 : 500;
+    return res.status(status).json({ 
+      success: false, 
+      message: error.message || 'Failed to raise issue', 
+      details: error.message,
+      stack: error.stack
+    });
   }
 };
 
 export const resolveIssue = async (req, res) => {
-  const tx = await db.sequelize.transaction();
   try {
     const { id, remark } = req.body;
-    
-    let record = await Result.findByPk(id, { transaction: tx });
-    let modelType = 'RESULT';
+    const resultId = id; 
+    console.log("📥 [resolveIssue] REQ BODY:", req.body);
 
-    if (!record) {
-      record = await db.OMRReceivedDetails.findByPk(id, { transaction: tx });
-      modelType = 'OMR';
-    }
-    if (!record) {
-      record = await db.CbcsOMRReceivedDetails.findByPk(id, { transaction: tx });
-      modelType = 'CBCS_OMR';
-    }
-    
-    if (!record) {
-      await tx.rollback();
-      return res.status(404).json({ success: false, message: 'Record not found' });
-    }
+    if (!resultId) return res.status(400).json({ success: false, message: 'ID is required' });
 
-    // After resolve, move back to Processing (for OMR) or Resolved (for Result)
-    const nextStatus = (modelType === 'RESULT') ? 'Resolved' : 'Processing';
-    await record.update({ status: nextStatus }, { transaction: tx });
-    
-    const remarkData = { text: remark || 'Issue Resolved', role: 'RESULT_ADMIN' };
-    if (modelType === 'RESULT') remarkData.resultId = id;
-    else if (modelType === 'OMR') remarkData.omrReceivedId = id;
-    else if (modelType === 'CBCS_OMR') remarkData.cbcsOmrReceivedId = id;
+    await db.sequelize.transaction(async (tx) => {
+      const { record, modelType } = await findRecordInAnyModel(resultId, tx);
+      
+      if (!record) {
+        throw new Error('Result not found');
+      }
 
-    await Remark.create(remarkData, { transaction: tx });
-    await tx.commit();
+      const trimmedRemark = remark ? String(remark).trim() : "";
 
-    return res.status(200).json({ success: true, message: 'Issue resolved successfully' });
+      if (trimmedRemark !== "") {
+        // 1. Find courseId (Required for result_issues table)
+        const courseName = record.courseName || record.className;
+        const session = record.session;
+        
+        const course = await Course.findOne({
+          where: { courseName, session },
+          transaction: tx
+        });
+
+        // 2. Create ResultIssue entry (STRICT fields only)
+        const issue = await ResultIssue.create({
+          resultId: resultId,
+          courseId: course ? course.id : null,
+          remark: trimmedRemark,
+          status: 'Open'
+        }, { transaction: tx });
+
+        // 3. Update record status to "Issues Raised"
+        await record.update({ status: "Issues Raised" }, { transaction: tx });
+        
+        // 4. Add to Remark history
+        const remarkData = { 
+          text: trimmedRemark, 
+          role: 'RESULT_ADMIN',
+          issueId: issue.id 
+        };
+        
+        // Link to Result only if it's a student record
+        if (modelType === 'RESULT') remarkData.resultId = resultId;
+        
+        await Remark.create(remarkData, { transaction: tx });
+
+      } else {
+        // No remark -> Mark as "Done"
+        await record.update({ status: "Done" }, { transaction: tx });
+      }
+    });
+
+    return res.status(200).json({ success: true, message: 'Processed successfully' });
   } catch (error) {
-    await tx.rollback();
-    return res.status(500).json({ success: false, message: 'Failed to resolve issue', details: error.message });
+    console.error("🔥 [resolveIssue] ERROR:", error);
+    const status = error.message === 'Result not found' ? 404 : 500;
+    return res.status(status).json({ 
+      success: false, 
+      message: error.message || 'Failed to process result', 
+      details: error.message,
+      stack: error.stack
+    });
   }
 };
+

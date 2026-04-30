@@ -7,11 +7,23 @@ export default (sequelize, Sequelize) => {
     },
     courseId: {
       type: Sequelize.INTEGER,
-      allowNull: false,
+      allowNull: true,
       references: {
         model: 'courses',
         key: 'id'
       }
+    },
+    resultId: {
+      type: Sequelize.INTEGER,
+      allowNull: true
+    },
+    omrReceivedId: {
+      type: Sequelize.INTEGER,
+      allowNull: true
+    },
+    cbcsOmrReceivedId: {
+      type: Sequelize.INTEGER,
+      allowNull: true
     },
     remark: {
       type: Sequelize.TEXT,
@@ -22,8 +34,8 @@ export default (sequelize, Sequelize) => {
       allowNull: true
     },
     status: {
-      type: Sequelize.ENUM('Pending', 'Resolved'),
-      defaultValue: 'Pending'
+      type: Sequelize.STRING(50),
+      defaultValue: 'Open'
     }
   }, {
     tableName: 'result_issues',
