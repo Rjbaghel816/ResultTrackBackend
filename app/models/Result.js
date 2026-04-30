@@ -31,9 +31,9 @@ export default (sequelize, Sequelize) => {
       defaultValue: 'NON_CBCS'
     },
     status: {
-      type: Sequelize.ENUM('Pending', 'OMR Not Received', 'Result In Process', 'Issue Raised', 'Resolved'),
+      type: Sequelize.ENUM('OMR_NOT_RECEIVED', 'IN_PROCESS', 'DONE', 'ISSUE_RAISED', 'RESOLVED'),
       allowNull: false,
-      defaultValue: 'OMR Not Received'
+      defaultValue: 'OMR_NOT_RECEIVED'
     },
     theoryMarksGenerated: {
       type: Sequelize.BOOLEAN,

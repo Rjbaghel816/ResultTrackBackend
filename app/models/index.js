@@ -9,6 +9,8 @@ import CbcsOMRSendingDetails from './CbcsOmrSendingDetails.js';
 import UserModel from './User.js';
 import ResultModel from './Result.js';
 import RemarkModel from './Remark.js';
+import ResultIssueModel from './ResultIssue.js';
+
 
 const sequelize = new Sequelize(DB_CONFIG.database, DB_CONFIG.username, DB_CONFIG.password, {
   host: DB_CONFIG.host,
@@ -32,6 +34,8 @@ db.CbcsOMRReceivedDetails = CbcsOMRReceivedDetails(sequelize, Sequelize);
 db.User = UserModel(sequelize, Sequelize);
 db.Result = ResultModel(sequelize, Sequelize);
 db.Remark = RemarkModel(sequelize, Sequelize);
+db.ResultIssue = ResultIssueModel(sequelize, Sequelize);
+
 
 // Define associations
 db.course.hasMany(db.omrSendingDetails, { foreignKey: 'courseId' });
@@ -50,5 +54,10 @@ db.Remark.belongsTo(db.OMRReceivedDetails, { as: 'omrReceived', foreignKey: 'omr
 
 db.CbcsOMRReceivedDetails.hasMany(db.Remark, { as: 'remarks', foreignKey: 'cbcsOmrReceivedId' });
 db.Remark.belongsTo(db.CbcsOMRReceivedDetails, { as: 'cbcsOmrReceived', foreignKey: 'cbcsOmrReceivedId' });
+
+// ResultIssue associations
+db.course.hasMany(db.ResultIssue, { as: 'issues', foreignKey: 'courseId' });
+db.ResultIssue.belongsTo(db.course, { as: 'course', foreignKey: 'courseId' });
+
 
 export default db;

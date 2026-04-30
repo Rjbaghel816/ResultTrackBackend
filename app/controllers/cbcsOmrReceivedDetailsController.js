@@ -119,9 +119,44 @@ export const CbcsdeleteOMRReceivedDetails = async (req, res) => {
   }
 };
 
+// Mark multiple records as Done Result
+export const CbcsmarkAsDoneResult = async (req, res) => {
+  try {
+    const { ids } = req.body;
+    
+    if (!Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({
+        error: true,
+        message: 'Please provide at least one record ID'
+      });
+    }
+
+    // Update all selected records to "Done Result" status
+    const [updatedCount] = await CbcsOMRReceivedDetails.update(
+      { status: 'Done Result' },
+      { where: { id: ids } }
+    );
+
+    return res.status(200).json({
+      error: false,
+      message: `${updatedCount} record(s) marked as Done Result successfully`,
+      updatedCount
+    });
+
+  } catch (err) {
+    console.error('Error marking records as Done Result:', err.stack);
+    return res.status(500).json({
+      error: true,
+      message: 'Internal server error',
+      details: process.env.NODE_ENV === 'development' ? err.message : undefined
+    });
+  }
+};
+
 export default {
   CbcsaddOMRReceivedDetails,
   CbcsgetAllOMRReceivedDetails,
   CbcsupdateOMRReceivedDetails,
-  CbcsdeleteOMRReceivedDetails
+  CbcsdeleteOMRReceivedDetails,
+  CbcsmarkAsDoneResult
 };
