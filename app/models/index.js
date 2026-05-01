@@ -59,6 +59,13 @@ db.Remark.belongsTo(db.CbcsOMRReceivedDetails, { as: 'cbcsOmrReceived', foreignK
 db.course.hasMany(db.ResultIssue, { as: 'issues', foreignKey: 'courseId' });
 db.ResultIssue.belongsTo(db.course, { as: 'course', foreignKey: 'courseId' });
 
+// ResultIssue & Result/OMR associations
+db.Result.hasMany(db.ResultIssue, { as: 'issues', foreignKey: 'resultId' });
+db.ResultIssue.belongsTo(db.Result, { as: 'result', foreignKey: 'resultId' });
+
+db.OMRReceivedDetails.hasMany(db.ResultIssue, { as: 'issues', foreignKey: 'omrReceivedId' });
+db.ResultIssue.belongsTo(db.OMRReceivedDetails, { as: 'omrDetail', foreignKey: 'omrReceivedId' });
+
 // ResultIssue & Remark associations (remark history)
 db.ResultIssue.hasMany(db.Remark, { as: 'remarks', foreignKey: 'issueId' });
 db.Remark.belongsTo(db.ResultIssue, { as: 'issue', foreignKey: 'issueId' });

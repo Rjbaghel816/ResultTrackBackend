@@ -13,6 +13,16 @@ const includeIssueRemarks = [
 
 export const getAllIssues = async (req, res) => {
   try {
+    const { ResultIssue, course: Course, Remark } = db;
+    
+    // DIAGNOSTIC LOGS
+    console.log("🛠️ DB Diagnostic - Keys:", Object.keys(db));
+    console.log("🛠️ ResultIssue Model:", !!ResultIssue);
+    console.log("🛠️ Course Model:", !!Course);
+
+    console.log("🔍 Fetching issues (simplified query)...");
+
+    // Simplified query to check if baseline works
     const issues = await ResultIssue.findAll({
       include: [
         {
@@ -20,21 +30,30 @@ export const getAllIssues = async (req, res) => {
           as: 'course',
           attributes: ['id', 'courseName', 'session']
         },
-        ...includeIssueRemarks
+        {
+          model: Remark,
+          as: 'remarks',
+          attributes: ['id', 'text', 'role', 'createdAt'],
+          required: false
+        }
       ],
       order: [['createdAt', 'DESC']]
     });
+
+    console.log("✅ Fetched issues count:", issues.length);
 
     return res.status(200).json({
       success: true,
       data: issues
     });
   } catch (error) {
-    console.error('Get all issues error:', error);
+    console.error("❌ CRITICAL ERROR in getAllIssues:", error.message);
+    console.error(error.stack);
     return res.status(500).json({
       success: false,
-      message: 'Failed to fetch issues',
-      details: process.env.NODE_ENV === 'development' ? error.message : undefined
+      message: 'Server Error fetching issues',
+      error: error.message,
+      stack: process.env.NODE_ENV === 'development' ? error.stack : undefined
     });
   }
 };
