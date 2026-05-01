@@ -11,6 +11,7 @@ import CbcsomrReceivedRoutes from './routes/CbcsomrReceivedDetailsRoutes.js';
 import resultRoutes from './routes/resultRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import issuesRoutes from './routes/issuesRoutes.js';
+import userRoutes from './routes/user.routes.js';
 
 const app = express();
 
@@ -264,6 +265,9 @@ async function autoSeedResultIssues() {
 initializeDatabase();
 
 // Routes
+app.use('/api/results', resultRoutes);
+app.use('/api/issues', issuesRoutes);
+app.use('/api/auth', authRoutes);
 app.use('/api', omrReceivedRoutes);
 app.use('/api', courseRoutes);
 app.use('/api', omrSendingDetailsRoutes);
@@ -271,9 +275,7 @@ app.use('/api', omrSendingDetailsRoutes);
 app.use('/api', CbcsomrReceivedRoutes);
 app.use('/api', CbcscourseRoutes);
 app.use('/api', CbcsomrSendingDetailsRoutes);
-app.use('/api', resultRoutes);
-app.use('/api', issuesRoutes);
-app.use('/api/auth', authRoutes);
+userRoutes(app);
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {

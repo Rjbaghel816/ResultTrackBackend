@@ -1,6 +1,6 @@
 import db from '../models/index.js';
 
-const { ResultIssue, course: Course, Remark } = db;
+const { ResultIssue, course: Course, Remark, Result } = db;
 
 const includeIssueRemarks = [
   {
@@ -13,22 +13,24 @@ const includeIssueRemarks = [
 
 export const getAllIssues = async (req, res) => {
   try {
-    const { ResultIssue, course: Course, Remark } = db;
+    const { ResultIssue, course: Course, Remark, Result } = db;
     
-    // DIAGNOSTIC LOGS
-    console.log("🛠️ DB Diagnostic - Keys:", Object.keys(db));
+    console.log("🔍 Fetching issues with Course include...");
     console.log("🛠️ ResultIssue Model:", !!ResultIssue);
     console.log("🛠️ Course Model:", !!Course);
 
-    console.log("🔍 Fetching issues (simplified query)...");
-
-    // Simplified query to check if baseline works
+    // Include Course for course/session data (issues are linked via courseId)
     const issues = await ResultIssue.findAll({
       include: [
         {
           model: Course,
           as: 'course',
           attributes: ['id', 'courseName', 'session']
+        },
+        {
+          model: Result,
+          as: 'result',
+          attributes: ['id', ['className', 'course'], 'session']
         },
         {
           model: Remark,
@@ -40,6 +42,10 @@ export const getAllIssues = async (req, res) => {
       order: [['createdAt', 'DESC']]
     });
 
+    // DIAGNOSTIC: Log sample issue to verify structure
+    if (issues.length > 0) {
+      console.log("📋 Sample Issue Data:", JSON.stringify(issues[0], null, 2));
+    }
     console.log("✅ Fetched issues count:", issues.length);
 
     return res.status(200).json({
@@ -69,6 +75,11 @@ export const getIssueById = async (req, res) => {
           model: Course,
           as: 'course',
           attributes: ['id', 'courseName', 'session']
+        },
+        {
+          model: Result,
+          as: 'result',
+          attributes: ['id', ['className', 'course'], 'session']
         },
         ...includeIssueRemarks
       ]
@@ -140,13 +151,13 @@ export const updateIssue = async (req, res) => {
       });
     }
 
-    // Fetch updated issue with course + full remarks history
+    // Fetch updated issue with result + full remarks history
     const updatedIssue = await ResultIssue.findByPk(id, {
       include: [
         {
-          model: Course,
-          as: 'course',
-          attributes: ['id', 'courseName', 'session']
+          model: Result,
+          as: 'result',
+          attributes: [['className', 'course'], 'session']
         },
         ...includeIssueRemarks
       ]
@@ -193,12 +204,12 @@ export const createIssue = async (req, res) => {
       role: 'COORDINATOR'
     });
 
-    const issueWithCourse = await ResultIssue.findByPk(issue.id, {
+    const issueWithResult = await ResultIssue.findByPk(issue.id, {
       include: [
         {
-          model: Course,
-          as: 'course',
-          attributes: ['id', 'courseName', 'session']
+          model: Result,
+          as: 'result',
+          attributes: [['className', 'course'], 'session']
         },
         ...includeIssueRemarks
       ]
@@ -207,7 +218,7 @@ export const createIssue = async (req, res) => {
     return res.status(201).json({
       success: true,
       message: 'Issue created successfully',
-      data: issueWithCourse
+      data: issueWithResult
     });
   } catch (error) {
     console.error('Create issue error:', error);
