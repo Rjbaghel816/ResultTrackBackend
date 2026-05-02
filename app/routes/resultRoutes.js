@@ -69,8 +69,6 @@ router.post("/:id/start-processing", async (req, res) => {
       
       // Map to correct foreign key based on model
       if (modelType === 'RESULT') remarkData.resultId = id;
-      else if (modelType === 'OMR') remarkData.omrReceivedId = id;
-      else if (modelType === 'CBCS_OMR') remarkData.cbcsOmrReceivedId = id;
 
       await Remark.create(remarkData);
     }

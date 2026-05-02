@@ -9,14 +9,6 @@ export default (sequelize, Sequelize) => {
       type: Sequelize.INTEGER,
       allowNull: true
     },
-    omrReceivedId: {
-      type: Sequelize.INTEGER,
-      allowNull: true
-    },
-    cbcsOmrReceivedId: {
-      type: Sequelize.INTEGER,
-      allowNull: true
-    },
     issueId: {
       type: Sequelize.INTEGER,
       allowNull: true

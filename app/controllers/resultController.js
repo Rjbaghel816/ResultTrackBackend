@@ -534,8 +534,6 @@ export const raiseIssue = async (req, res) => {
       const trimmedRemark = String(remark || 'Issue Raised').trim();
       const remarkData = { text: trimmedRemark, role: 'RESULT_CREATOR' };
       if (modelType === 'RESULT') remarkData.resultId = id;
-      else if (modelType === 'OMR') remarkData.omrReceivedId = id;
-      else if (modelType === 'CBCS_OMR') remarkData.cbcsOmrReceivedId = id;
 
       await Remark.create(remarkData, { transaction: tx });
     });
@@ -569,44 +567,43 @@ export const resolveIssue = async (req, res) => {
       }
 
       const trimmedRemark = remark ? String(remark).trim() : "";
+      if (trimmedRemark === "") return;
 
-      if (trimmedRemark !== "") {
-        // 1. Find courseId (Required for result_issues table)
-        const courseName = record.courseName || record.className;
-        const session = record.session;
-        
-        const course = await Course.findOne({
-          where: { courseName, session },
-          transaction: tx
-        });
+      const currentStatus = String(record.status || '').trim().toLowerCase();
+      if (currentStatus === 'done' || currentStatus.includes('done')) return;
 
-        // 2. Create ResultIssue entry (STRICT fields only)
-        const issue = await ResultIssue.create({
-          resultId: resultId,
-          courseId: course ? course.id : null,
-          remark: trimmedRemark,
-          status: 'Open'
-        }, { transaction: tx });
+      // 1. Find courseId (Required for result_issues table)
+      const courseName = record.courseName || record.className;
+      const session = record.session;
+      const course = await Course.findOne({
+        where: { courseName, session },
+        transaction: tx
+      });
 
-        // 3. Update record status to "Issues Raised"
-        await record.update({ status: "Issues Raised" }, { transaction: tx });
-        
-        // 4. Add to Remark history
-        const remarkData = { 
-          text: trimmedRemark, 
-          role: 'RESULT_ADMIN',
-          issueId: issue.id 
-        };
-        
-        // Link to Result only if it's a student record
-        if (modelType === 'RESULT') remarkData.resultId = resultId;
-        
-        await Remark.create(remarkData, { transaction: tx });
+      // 2. Create ResultIssue entry (STRICT fields only)
+      const issuePayload = {
+        courseId: course ? course.id : null,
+        remark: trimmedRemark,
+        status: 'Open'
+      };
+      if (modelType === 'RESULT') issuePayload.resultId = resultId;
+      else if (modelType === 'OMR') issuePayload.omrReceivedId = resultId;
+      else if (modelType === 'CBCS_OMR') issuePayload.cbcsOmrReceivedId = resultId;
 
-      } else {
-        // No remark -> Mark as "Done"
-        await record.update({ status: "Done" }, { transaction: tx });
-      }
+      const issue = await ResultIssue.create(issuePayload, { transaction: tx });
+
+      // 3. Move from process -> issue (done flow stays untouched)
+      await record.update({ status: "issue" }, { transaction: tx });
+      
+      // 4. Add to Remark history
+      const remarkData = {
+        text: trimmedRemark,
+        role: 'RESULT_ADMIN',
+        issueId: issue.id
+      };
+      if (modelType === 'RESULT') remarkData.resultId = resultId;
+
+      await Remark.create(remarkData, { transaction: tx });
     });
 
     return res.status(200).json({ success: true, message: 'Processed successfully' });

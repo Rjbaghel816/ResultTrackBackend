@@ -138,15 +138,46 @@ export const updateIssue = async (req, res) => {
       updateData.replyRemark = replyRemark;
     }
 
+    const trimmedReplyRemark = replyRemark ? String(replyRemark).trim() : '';
+
     if (Object.keys(updateData).length > 0) {
       await issue.update(updateData);
     }
 
     // APPEND new remark to Remark history table (never overwrite)
-    if (replyRemark && String(replyRemark).trim()) {
+    if (trimmedReplyRemark) {
       await Remark.create({
         issueId: id,
-        text: String(replyRemark).trim(),
+        text: trimmedReplyRemark,
+        role: 'RESULT_ADMIN'
+      });
+    }
+
+    // Move linked record back to process on resolve (issue -> process only).
+    if (status === 'Resolved' && trimmedReplyRemark) {
+      let linkedRecord = null;
+      let linkedResultId = null;
+
+      if (issue.resultId) {
+        linkedRecord = await Result.findByPk(issue.resultId);
+        linkedResultId = issue.resultId;
+      } else if (issue.omrReceivedId && db.OMRReceivedDetails) {
+        linkedRecord = await db.OMRReceivedDetails.findByPk(issue.omrReceivedId);
+      } else if (issue.cbcsOmrReceivedId && db.CbcsOMRReceivedDetails) {
+        linkedRecord = await db.CbcsOMRReceivedDetails.findByPk(issue.cbcsOmrReceivedId);
+      }
+
+      if (linkedRecord) {
+        const currentStatus = String(linkedRecord.status || '').trim().toLowerCase();
+        if (currentStatus !== 'done' && !currentStatus.includes('done')) {
+          await linkedRecord.update({ status: 'process' });
+        }
+      }
+
+      await Remark.create({
+        issueId: id,
+        ...(linkedResultId ? { resultId: linkedResultId } : {}),
+        text: trimmedReplyRemark,
         role: 'RESULT_ADMIN'
       });
     }
