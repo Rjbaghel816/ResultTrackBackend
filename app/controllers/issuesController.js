@@ -33,6 +33,12 @@ export const getAllIssues = async (req, res) => {
           attributes: ['id', ['className', 'course'], 'session']
         },
         {
+          model: db.OMRReceivedDetails,
+          as: 'omrDetail',
+          attributes: ['id', 'courseName', 'session'],
+          required: false
+        },
+        {
           model: Remark,
           as: 'remarks',
           attributes: ['id', 'text', 'role', 'createdAt'],
@@ -48,9 +54,28 @@ export const getAllIssues = async (req, res) => {
     }
     console.log("✅ Fetched issues count:", issues.length);
 
+    const issuesWithDisplayFields = issues.map((issue) => {
+      const plain = issue.toJSON();
+      return {
+        ...plain,
+        courseName:
+          plain.course?.courseName ||
+          plain.result?.course ||
+          plain.omrDetail?.courseName ||
+          plain.courseName ||
+          null,
+        session:
+          plain.course?.session ||
+          plain.result?.session ||
+          plain.omrDetail?.session ||
+          plain.session ||
+          null
+      };
+    });
+
     return res.status(200).json({
       success: true,
-      data: issues
+      data: issuesWithDisplayFields
     });
   } catch (error) {
     console.error("❌ CRITICAL ERROR in getAllIssues:", error.message);
