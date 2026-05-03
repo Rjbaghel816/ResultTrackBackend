@@ -3,7 +3,6 @@ import db from '../models/index.js';
 // Destructure with same names as exported from models/index.js
 const { CbcsOMRReceivedDetails, CbcsomrSendingDetails } = db;
 
-
 // Add OMR Received Details
 export const CbcsaddOMRReceivedDetails = async (req, res) => {
   try {
@@ -11,9 +10,9 @@ export const CbcsaddOMRReceivedDetails = async (req, res) => {
 
     // ✅ Foreign key dependency ko hata kar direct courseName & session use kiya
     const newDetails = await db.CbcsOMRReceivedDetails.create({
-      courseName, 
-      session, 
-      omrReceivedDate: receivedDate, 
+      courseName,
+      session,
+      omrReceivedDate: receivedDate,
       status: status || 'Received'
     });
 
@@ -22,7 +21,6 @@ export const CbcsaddOMRReceivedDetails = async (req, res) => {
       data: newDetails,
       message: 'OMR details added successfully'
     });
-
   } catch (err) {
     console.error('Error adding OMR details:', err.stack);
     return res.status(500).json({
@@ -45,7 +43,6 @@ export const CbcsgetAllOMRReceivedDetails = async (req, res) => {
       data: details,
       count: details.length
     });
-
   } catch (err) {
     console.error('🔥 Error fetching OMR details:', err);
     return res.status(500).json({
@@ -78,7 +75,6 @@ export const CbcsupdateOMRReceivedDetails = async (req, res) => {
       data: existingDetails,
       message: 'OMR details updated successfully'
     });
-
   } catch (err) {
     console.error('Error updating OMR details:', err.stack);
     return res.status(500).json({
@@ -109,7 +105,6 @@ export const CbcsdeleteOMRReceivedDetails = async (req, res) => {
       error: false,
       message: 'OMR details deleted successfully'
     });
-
   } catch (err) {
     console.error('Error deleting OMR details:', err.stack);
     return res.status(500).json({
@@ -123,7 +118,7 @@ export const CbcsdeleteOMRReceivedDetails = async (req, res) => {
 export const CbcsmarkAsDoneResult = async (req, res) => {
   try {
     const { ids } = req.body;
-    
+
     if (!Array.isArray(ids) || ids.length === 0) {
       return res.status(400).json({
         error: true,
@@ -142,7 +137,6 @@ export const CbcsmarkAsDoneResult = async (req, res) => {
       message: `${updatedCount} record(s) marked as Done Result successfully`,
       updatedCount
     });
-
   } catch (err) {
     console.error('Error marking records as Done Result:', err.stack);
     return res.status(500).json({

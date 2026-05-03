@@ -1,6 +1,6 @@
 import db from '../models/index.js';
 
-const { Result, Remark, ResultIssue, course: Course } = db;
+const { Result, Remark, ResultIssue, ResultRemark, course: Course } = db;
 
 const includeRemarks = [
   {
@@ -22,6 +22,48 @@ const addRemark = async (resultId, text, role, transaction) => {
     { resultId, text: String(text).trim(), role },
     { transaction }
   );
+};
+
+const addResultRemark = async (
+  { resultId, sourceType, remark, section = 'Process' },
+  transaction
+) => {
+  const cleaned = String(remark || '').trim();
+  if (!cleaned) return null;
+  console.log(`[ResultRemark] resultId=${resultId}, sourceType=${sourceType}, remark="${cleaned}"`);
+  return ResultRemark.create(
+    { resultId: Number(resultId), sourceType, section, remark: cleaned },
+    { transaction }
+  );
+};
+
+const sortByNewest = (items = []) =>
+  [...items].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+
+const buildUnifiedRemarkHistory = (record = {}) => {
+  const directRemarks = Array.isArray(record.remarks)
+    ? record.remarks.map((r) => ({
+        id: r.id,
+        text: r.text,
+        role: r.role,
+        createdAt: r.createdAt,
+        section: 'Process'
+      }))
+    : [];
+
+  const issueRemarks = Array.isArray(record.issues)
+    ? record.issues.flatMap((issue) =>
+        (issue.remarks || []).map((r) => ({
+          id: r.id,
+          text: r.text,
+          role: r.role,
+          createdAt: r.createdAt,
+          section: issue.status === 'Resolved' ? 'Resolved' : 'Issue'
+        }))
+      )
+    : [];
+
+  return sortByNewest([...directRemarks, ...issueRemarks]);
 };
 
 export const createResult = async (req, res) => {
@@ -65,6 +107,10 @@ export const createResult = async (req, res) => {
     );
 
     await addRemark(created.id, remark, 'COORDINATOR', tx);
+    await addResultRemark(
+      { resultId: created.id, sourceType: 'RESULT', remark, section: 'Process' },
+      tx
+    );
     await tx.commit();
 
     const withRelations = await Result.findByPk(created.id, { include: includeRemarks });
@@ -91,23 +137,76 @@ export const getAllResults = async (_req, res) => {
       console.error('❌ Raw SQL Test Failed:', rawError.message);
     }
 
-    // Safety check: ensure Remark model is available in db
-    const include = db.Remark ? [
+    // Shared remark source:
+    // - direct result remarks
+    // - issue remarks linked via omrReceivedId -> result_issues -> remarks
+    const include = [
       {
         model: db.Remark,
         as: 'remarks',
         attributes: ['id', 'text', 'role', 'createdAt'],
         required: false
+      },
+      {
+        model: db.ResultIssue,
+        as: 'issues',
+        attributes: ['id', 'status'],
+        required: false,
+        include: [
+          {
+            model: db.Remark,
+            as: 'remarks',
+            attributes: ['id', 'text', 'role', 'createdAt'],
+            required: false
+          }
+        ]
       }
-    ] : [];
+    ];
 
     const results = await db.OMRReceivedDetails.findAll({
       include: include,
       order: [['createdAt', 'DESC']]
     });
 
-    console.log(`Successfully fetched ${results.length} records.`);
-    return res.status(200).json({ success: true, data: results });
+    const { Op } = db.Sequelize;
+    const resultIds = results.map((row) => row.id);
+    const historyRows = resultIds.length
+      ? await ResultRemark.findAll({
+          where: {
+            sourceType: 'OMR',
+            resultId: { [Op.in]: resultIds }
+          },
+          order: [['createdAt', 'DESC']]
+        })
+      : [];
+
+    const historyMap = historyRows.reduce((acc, row) => {
+      if (!acc[row.resultId]) acc[row.resultId] = [];
+      acc[row.resultId].push({
+        id: row.id,
+        text: row.remark,
+        createdAt: row.createdAt,
+        section: row.section
+      });
+      return acc;
+    }, {});
+
+    const enrichedResults = results.map((row) => {
+      const plain = row.toJSON();
+      const remarkHistory =
+        historyMap[plain.id] && historyMap[plain.id].length > 0
+          ? historyMap[plain.id]
+          : buildUnifiedRemarkHistory(plain);
+      return {
+        ...plain,
+        remarkHistory,
+        // Keep existing frontend compatibility
+        remarks: remarkHistory
+      };
+    });
+
+    console.log(`Successfully fetched ${enrichedResults.length} records.`);
+    return res.status(200).json({ success: true, data: enrichedResults });
   } catch (error) {
     console.error('🔥 Backend Model Query Failed, attempting RAW fallback...', error.message);
     
@@ -321,6 +420,15 @@ export const returnResultWithRemark = async (req, res) => {
 
     await result.update({ isReturned: true, isCompleted: false }, { transaction: tx });
     await addRemark(result.id, remark || 'Returned for correction', 'RESULT_ADMIN', tx);
+    await addResultRemark(
+      {
+        resultId: result.id,
+        sourceType: 'RESULT',
+        remark: remark || 'Returned for correction',
+        section: 'Issue'
+      },
+      tx
+    );
     await tx.commit();
 
     const updated = await Result.findByPk(id, { include: includeRemarks });
@@ -348,6 +456,15 @@ export const resubmitResult = async (req, res) => {
 
     await result.update({ isReturned: false, status: 'OMR Not Received' }, { transaction: tx });
     await addRemark(result.id, remark || 'Resubmitted after fixes', 'COORDINATOR', tx);
+    await addResultRemark(
+      {
+        resultId: result.id,
+        sourceType: 'RESULT',
+        remark: remark || 'Resubmitted after fixes',
+        section: 'Process'
+      },
+      tx
+    );
     await tx.commit();
 
     const updated = await Result.findByPk(id, { include: includeRemarks });
@@ -418,6 +535,9 @@ export const addRemarkToResult = async (req, res) => {
     }
 
     await Remark.create({ resultId: id, text: String(text).trim(), role });
+    await addResultRemark(
+      { resultId: id, sourceType: 'RESULT', remark: text, section: 'Process' }
+    );
     const updated = await Result.findByPk(id, { include: includeRemarks });
     return res.status(201).json({ success: true, data: updated });
   } catch (error) {
@@ -536,6 +656,15 @@ export const raiseIssue = async (req, res) => {
       if (modelType === 'RESULT') remarkData.resultId = id;
 
       await Remark.create(remarkData, { transaction: tx });
+      await addResultRemark(
+        {
+          resultId: record.id,
+          sourceType: modelType,
+          remark: trimmedRemark,
+          section: 'Issue'
+        },
+        tx
+      );
     });
 
     return res.status(200).json({ success: true, message: 'Issue raised successfully' });
@@ -568,6 +697,8 @@ export const resolveIssue = async (req, res) => {
 
       const trimmedRemark = remark ? String(remark).trim() : "";
       if (trimmedRemark === "") return;
+      console.log("Result ID:", resultId);
+      console.log("Remark:", trimmedRemark);
 
       const currentStatus = String(record.status || '').trim().toLowerCase();
       if (currentStatus === 'done' || currentStatus.includes('done')) return;
@@ -604,6 +735,15 @@ export const resolveIssue = async (req, res) => {
       if (modelType === 'RESULT') remarkData.resultId = resultId;
 
       await Remark.create(remarkData, { transaction: tx });
+      await addResultRemark(
+        {
+          resultId: record.id,
+          sourceType: modelType,
+          remark: trimmedRemark,
+          section: 'Issue'
+        },
+        tx
+      );
     });
 
     return res.status(200).json({ success: true, message: 'Processed successfully' });

@@ -10,6 +10,7 @@ import UserModel from './User.js';
 import ResultModel from './Result.js';
 import RemarkModel from './Remark.js';
 import ResultIssueModel from './ResultIssue.js';
+import ResultRemarkModel from './ResultRemark.js';
 
 
 const sequelize = new Sequelize(DB_CONFIG.database, DB_CONFIG.username, DB_CONFIG.password, {
@@ -35,6 +36,7 @@ db.User = UserModel(sequelize, Sequelize);
 db.Result = ResultModel(sequelize, Sequelize);
 db.Remark = RemarkModel(sequelize, Sequelize);
 db.ResultIssue = ResultIssueModel(sequelize, Sequelize);
+db.ResultRemark = ResultRemarkModel(sequelize, Sequelize);
 
 
 // Define associations

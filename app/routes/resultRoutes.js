@@ -15,7 +15,7 @@ import {
   addRemarkToResult
 } from "../controllers/resultController.js";
 
-const { Result, Remark, OMRReceivedDetails, CbcsOMRReceivedDetails } = db;
+const { Result, Remark, ResultRemark, OMRReceivedDetails, CbcsOMRReceivedDetails } = db;
 const router = express.Router();
 
 // Helper to find record in any of the 3 main models (copied from resultController logic for consistency)
@@ -62,8 +62,12 @@ router.post("/:id/start-processing", async (req, res) => {
     // Handle remark
     const remarkText = req.body.remark || req.body.finalRemark;
     if (remarkText && String(remarkText).trim()) {
+      const cleanedRemark = String(remarkText).trim();
+      console.log("Result ID:", id);
+      console.log("Remark:", cleanedRemark);
+
       const remarkData = {
-        text: String(remarkText).trim(),
+        text: cleanedRemark,
         role: 'RESULT_ADMIN'
       };
       
@@ -71,6 +75,12 @@ router.post("/:id/start-processing", async (req, res) => {
       if (modelType === 'RESULT') remarkData.resultId = id;
 
       await Remark.create(remarkData);
+      await ResultRemark.create({
+        resultId: Number(id),
+        sourceType: modelType,
+        section: 'Process',
+        remark: cleanedRemark
+      });
     }
 
     console.log(`✅ SUCCESSFULLY moved ${modelType} record to processing:`, id);
