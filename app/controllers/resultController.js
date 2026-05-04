@@ -522,23 +522,62 @@ export const markCompleted = async (req, res) => {
 export const addRemarkToResult = async (req, res) => {
   try {
     const { id } = req.params;
-    const { text, role } = req.body;
-    const result = await Result.findByPk(id);
-    if (!result) {
-      return res.status(404).json({ success: false, message: 'Result not found' });
+    const { text, remark, role } = req.body;
+    const cleanedText = String(text || remark || '').trim();
+    const resolvedRole = role || 'RESULT_ADMIN';
+
+    if (!id) {
+      return res.status(400).json({ success: false, message: 'Result ID required' });
     }
-    if (!text || !role) {
-      return res.status(400).json({ success: false, message: 'text and role are required' });
+
+    if (!cleanedText) {
+      return res.status(400).json({ success: false, message: 'Remark text is required' });
     }
-    if (!['COORDINATOR', 'RESULT_ADMIN'].includes(role)) {
+
+    if (!['COORDINATOR', 'RESULT_ADMIN'].includes(resolvedRole)) {
       return res.status(400).json({ success: false, message: 'Invalid role' });
     }
 
-    await Remark.create({ resultId: id, text: String(text).trim(), role });
+    const recordId = Number(id);
+    let record = await Result.findByPk(recordId);
+    let sourceType = 'RESULT';
+    let updated = null;
+
+    if (!record) {
+      record = await db.OMRReceivedDetails.findByPk(recordId);
+      sourceType = 'OMR';
+    }
+
+    if (!record) {
+      record = await db.CbcsOMRReceivedDetails.findByPk(recordId);
+      sourceType = 'CBCS_OMR';
+    }
+
+    if (!record) {
+      return res.status(404).json({ success: false, message: 'Result not found' });
+    }
+
+    if (sourceType === 'RESULT') {
+      await Remark.create({ resultId: recordId, text: cleanedText, role: resolvedRole });
+    }
+
     await addResultRemark(
-      { resultId: id, sourceType: 'RESULT', remark: text, section: 'Process' }
+      {
+        resultId: recordId,
+        sourceType,
+        remark: cleanedText,
+        section: 'Process'
+      }
     );
-    const updated = await Result.findByPk(id, { include: includeRemarks });
+
+    if (sourceType === 'RESULT') {
+      updated = await Result.findByPk(recordId, { include: includeRemarks });
+    } else if (sourceType === 'OMR') {
+      updated = await db.OMRReceivedDetails.findByPk(recordId);
+    } else {
+      updated = await db.CbcsOMRReceivedDetails.findByPk(recordId);
+    }
+
     return res.status(201).json({ success: true, data: updated });
   } catch (error) {
     return res.status(500).json({
