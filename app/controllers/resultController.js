@@ -142,6 +142,12 @@ export const getAllResults = async (_req, res) => {
     // - issue remarks linked via omrReceivedId -> result_issues -> remarks
     const include = [
       {
+        model: db.course,
+        as: 'course',
+        attributes: ['id', 'courseName', 'session'],
+        required: false
+      },
+      {
         model: db.Remark,
         as: 'remarks',
         attributes: ['id', 'text', 'role', 'createdAt'],
@@ -787,7 +793,7 @@ export const resolveIssue = async (req, res) => {
 
     return res.status(200).json({ success: true, message: 'Processed successfully' });
   } catch (error) {
-    console.error("🔥 [resolveIssue] ERROR:", error);
+    console.error("🔥 [resolveIssue] ERROR:", error);   
     const status = error.message === 'Result not found' ? 404 : 500;
     return res.status(status).json({ 
       success: false, 
@@ -798,3 +804,24 @@ export const resolveIssue = async (req, res) => {
   }
 };
 
+// Delete a result record (deletes from omr_received_details — the source for processList/doneList)
+export const deleteResult = async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!id || isNaN(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid result ID' });
+    }
+
+    // getAllResults fetches from omr_received_details — delete from the same table
+    const record = await db.OMRReceivedDetails.findByPk(id);
+    if (!record) {
+      return res.status(404).json({ success: false, message: 'Result record not found' });
+    }
+
+    await record.destroy();
+    return res.status(200).json({ success: true, message: 'Result deleted successfully' });
+  } catch (error) {
+    console.error('Delete result error:', error);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};

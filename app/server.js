@@ -12,6 +12,7 @@ import resultRoutes from './routes/resultRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import issuesRoutes from './routes/issuesRoutes.js';
 import userRoutes from './routes/user.routes.js';
+import messageRoutes from './routes/messageRoutes.js';
 
 const app = express();
 
@@ -275,6 +276,7 @@ app.use('/api', omrSendingDetailsRoutes);
 app.use('/api', CbcsomrReceivedRoutes);
 app.use('/api', CbcscourseRoutes);
 app.use('/api', CbcsomrSendingDetailsRoutes);
+app.use('/api/messages', messageRoutes);
 userRoutes(app);
 
 const PORT = process.env.PORT || 5000;

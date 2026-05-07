@@ -12,7 +12,8 @@ import {
   returnResultWithRemark,
   resubmitResult,
   markCompleted,
-  addRemarkToResult
+  addRemarkToResult,
+  deleteResult
 } from "../controllers/resultController.js";
 
 const { Result, Remark, ResultRemark, OMRReceivedDetails, CbcsOMRReceivedDetails } = db;
@@ -105,6 +106,9 @@ router.get("/check", checkResult);
 
 // GET single result -> /api/results/:id
 router.get("/:id", getResultById);
+
+// DELETE result -> /api/results/:id
+router.delete("/:id", deleteResult);
 
 // Other result routes
 router.post("/raise-issue", raiseIssue);

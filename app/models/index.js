@@ -65,5 +65,11 @@ db.ResultIssue.belongsTo(db.OMRReceivedDetails, { as: 'omrDetail', foreignKey: '
 db.ResultIssue.hasMany(db.Remark, { as: 'remarks', foreignKey: 'issueId' });
 db.Remark.belongsTo(db.ResultIssue, { as: 'issue', foreignKey: 'issueId' });
 
+import MessageFactory from './Message.js';
+db.Message = MessageFactory(sequelize, Sequelize);
+
+db.User.hasMany(db.Message, { foreignKey: 'userId' });
+db.Message.belongsTo(db.User, { foreignKey: 'userId' });
+
 
 export default db;

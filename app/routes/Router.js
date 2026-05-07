@@ -2,6 +2,7 @@ import authRoutes from './authRoutes.js';
 import userRoutes from './user.routes.js';
 import issuesRoutes from './issuesRoutes.js';
 import resultRoutes from './resultRoutes.js';
+import messageRoutes from './messageRoutes.js';
 
 const applyRoutes = (app) => {
   // simple route
@@ -16,9 +17,10 @@ const applyRoutes = (app) => {
 
   // routes
 
-  app.use('/api/auth', authRoutes);
+app.use('/api/auth', authRoutes);
   app.use('/api/issues', issuesRoutes);
   app.use('/api/results', resultRoutes);
+  app.use('/api/messages', messageRoutes);
   userRoutes(app);
 };
 
