@@ -25,7 +25,8 @@ export const getMessages = async (req, res) => {
 
 export const postMessage = async (req, res) => {
   try {
-    const { text } = req.body;
+    const { text, sender, userId } = req.body;
+    
     if (!text || !text.trim()) {
       return res.status(400).json({
         success: false,
@@ -33,14 +34,14 @@ export const postMessage = async (req, res) => {
       });
     }
 
-    // Since routes are public, we default to client or extract from body if needed
-    const sender = req.body.sender || "client";
-    const userId = req.body.userId || 1; // Default to 1 or any valid userId since it's public
+    // Identify sender (default to client if not provided)
+    const finalSender = sender || "client";
+    const finalUserId = userId || 1; // Default or from auth
     
     const message = await Message.create({
       text: text.trim(),
-      sender,
-      userId
+      sender: finalSender,
+      userId: finalUserId
     });
 
     res.status(201).json({

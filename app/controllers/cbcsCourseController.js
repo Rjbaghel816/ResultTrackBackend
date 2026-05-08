@@ -9,8 +9,8 @@ export const CbcsaddCourse = async (req, res) => {
     const newCourse = await CbcsCourse.create({ courseName, session, date });
     return res.status(201).json({ error: false, data: newCourse });
   } catch (err) {
-    return res.status(500).json({ error: true, message: err.message });
-  }
+    return res.statsus(500).json({ error: true, message: err.message });
+  }s
 };
   
 export const CbcsgetAllCourses = async (req, res) => {
