@@ -279,6 +279,10 @@ app.use('/api', CbcsomrSendingDetailsRoutes);
 app.use('/api/messages', messageRoutes);
 userRoutes(app);
 
+// Error handling middleware (MUST be after all routes)
+import { errorHandler } from './middleware/errorMiddleware.js';
+app.use(errorHandler);
+
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}.`);

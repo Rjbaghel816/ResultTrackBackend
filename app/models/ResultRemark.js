@@ -31,7 +31,10 @@ export default (sequelize, Sequelize) => {
       tableName: 'result_remarks',
       timestamps: true,
       updatedAt: false,
-      underscored: true
+      underscored: true,
+      indexes: [
+        { fields: ['result_id'] }
+      ]
     }
   );
 

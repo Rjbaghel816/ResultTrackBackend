@@ -1,4 +1,5 @@
 import db from '../models/index.js';
+import * as remarkService from '../services/remarkService.js';
 
 const { Result, Remark, ResultIssue, ResultRemark, course: Course } = db;
 
@@ -16,6 +17,9 @@ const orderByOldest = [
   [{ model: Remark, as: 'remarks' }, 'createdAt', 'ASC']
 ];
 
+/**
+ * Legacy helper for direct Remark table additions
+ */
 const addRemark = async (resultId, text, role, transaction) => {
   if (!text || !String(text).trim()) return null;
   return Remark.create(
@@ -24,47 +28,7 @@ const addRemark = async (resultId, text, role, transaction) => {
   );
 };
 
-const addResultRemark = async (
-  { resultId, sourceType, remark, section = 'Process' },
-  transaction
-) => {
-  const cleaned = String(remark || '').trim();
-  if (!cleaned) return null;
-  console.log(`[ResultRemark] resultId=${resultId}, sourceType=${sourceType}, remark="${cleaned}"`);
-  return ResultRemark.create(
-    { resultId: Number(resultId), sourceType, section, remark: cleaned },
-    { transaction }
-  );
-};
 
-const sortByNewest = (items = []) =>
-  [...items].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
-
-const buildUnifiedRemarkHistory = (record = {}) => {
-  const directRemarks = Array.isArray(record.remarks)
-    ? record.remarks.map((r) => ({
-        id: r.id,
-        text: r.text,
-        role: r.role,
-        createdAt: r.createdAt,
-        section: 'Process'
-      }))
-    : [];
-
-  const issueRemarks = Array.isArray(record.issues)
-    ? record.issues.flatMap((issue) =>
-        (issue.remarks || []).map((r) => ({
-          id: r.id,
-          text: r.text,
-          role: r.role,
-          createdAt: r.createdAt,
-          section: issue.status === 'Resolved' ? 'Resolved' : 'Issue'
-        }))
-      )
-    : [];
-
-  return sortByNewest([...directRemarks, ...issueRemarks]);
-};
 
 export const createResult = async (req, res) => {
   const tx = await db.sequelize.transaction();
@@ -107,10 +71,11 @@ export const createResult = async (req, res) => {
     );
 
     await addRemark(created.id, remark, 'COORDINATOR', tx);
-    await addResultRemark(
+    await remarkService.addResultRemark(
       { resultId: created.id, sourceType: 'RESULT', remark, section: 'Process' },
       tx
     );
+
     await tx.commit();
 
     const withRelations = await Result.findByPk(created.id, { include: includeRemarks });
@@ -176,10 +141,12 @@ export const getAllResults = async (_req, res) => {
 
     const { Op } = db.Sequelize;
     const resultIds = results.map((row) => row.id);
+    
+    // Fetch ResultRemarks for ALL possible source types to ensure visibility
+    // This handles cases where a remark might have been saved as 'RESULT' instead of 'OMR'
     const historyRows = resultIds.length
       ? await ResultRemark.findAll({
           where: {
-            sourceType: 'OMR',
             resultId: { [Op.in]: resultIds }
           },
           order: [['createdAt', 'DESC']]
@@ -191,6 +158,7 @@ export const getAllResults = async (_req, res) => {
       acc[row.resultId].push({
         id: row.id,
         text: row.remark,
+        role: 'RESULT_ADMIN', // Default role for direct remarks
         createdAt: row.createdAt,
         section: row.section
       });
@@ -199,17 +167,22 @@ export const getAllResults = async (_req, res) => {
 
     const enrichedResults = results.map((row) => {
       const plain = row.toJSON();
-      const remarkHistory =
-        historyMap[plain.id] && historyMap[plain.id].length > 0
-          ? historyMap[plain.id]
-          : buildUnifiedRemarkHistory(plain);
+      
+      // Combine direct ResultRemarks with Issue-based remarks
+      const directHistory = historyMap[plain.id] || [];
+      const unifiedHistory = remarkService.buildUnifiedRemarkHistory(plain);
+      
+      // Merge and sort by newest first
+      const remarkHistory = remarkService.sortByNewest([...directHistory, ...unifiedHistory]);
+      
       return {
         ...plain,
         remarkHistory,
-        // Keep existing frontend compatibility
-        remarks: remarkHistory
+        remarks: remarkHistory // For backward compatibility
       };
     });
+
+
 
     console.log(`Successfully fetched ${enrichedResults.length} records.`);
     return res.status(200).json({ success: true, data: enrichedResults });
@@ -426,7 +399,7 @@ export const returnResultWithRemark = async (req, res) => {
 
     await result.update({ isReturned: true, isCompleted: false }, { transaction: tx });
     await addRemark(result.id, remark || 'Returned for correction', 'RESULT_ADMIN', tx);
-    await addResultRemark(
+    await remarkService.addResultRemark(
       {
         resultId: result.id,
         sourceType: 'RESULT',
@@ -435,6 +408,7 @@ export const returnResultWithRemark = async (req, res) => {
       },
       tx
     );
+
     await tx.commit();
 
     const updated = await Result.findByPk(id, { include: includeRemarks });
@@ -462,7 +436,7 @@ export const resubmitResult = async (req, res) => {
 
     await result.update({ isReturned: false, status: 'OMR Not Received' }, { transaction: tx });
     await addRemark(result.id, remark || 'Resubmitted after fixes', 'COORDINATOR', tx);
-    await addResultRemark(
+    await remarkService.addResultRemark(
       {
         resultId: result.id,
         sourceType: 'RESULT',
@@ -471,6 +445,7 @@ export const resubmitResult = async (req, res) => {
       },
       tx
     );
+
     await tx.commit();
 
     const updated = await Result.findByPk(id, { include: includeRemarks });
@@ -525,7 +500,9 @@ export const markCompleted = async (req, res) => {
   }
 };
 
+// Add a remark/issue to a result (used by both Issue Raising and Done Result Processing)
 export const addRemarkToResult = async (req, res) => {
+  const tx = await db.sequelize.transaction();
   try {
     const { id } = req.params;
     const { text, remark, role } = req.body;
@@ -533,66 +510,65 @@ export const addRemarkToResult = async (req, res) => {
     const resolvedRole = role || 'RESULT_ADMIN';
 
     if (!id) {
+      await tx.rollback();
       return res.status(400).json({ success: false, message: 'Result ID required' });
     }
 
     if (!cleanedText) {
+      await tx.rollback();
       return res.status(400).json({ success: false, message: 'Remark text is required' });
     }
 
-    if (!['COORDINATOR', 'RESULT_ADMIN'].includes(resolvedRole)) {
-      return res.status(400).json({ success: false, message: 'Invalid role' });
-    }
-
     const recordId = Number(id);
-    let record = await Result.findByPk(recordId);
-    let sourceType = 'RESULT';
-    let updated = null;
+
+    // Use helper to find record in any model
+    const { record, modelType } = await findRecordInAnyModel(recordId, tx);
 
     if (!record) {
-      record = await db.OMRReceivedDetails.findByPk(recordId);
-      sourceType = 'OMR';
+      await tx.rollback();
+      return res.status(404).json({ success: false, message: 'Record not found' });
     }
 
-    if (!record) {
-      record = await db.CbcsOMRReceivedDetails.findByPk(recordId);
-      sourceType = 'CBCS_OMR';
-    }
+    const currentStatus = record.status;
 
-    if (!record) {
-      return res.status(404).json({ success: false, message: 'Result not found' });
-    }
-
-    if (sourceType === 'RESULT') {
-      await Remark.create({ resultId: recordId, text: cleanedText, role: resolvedRole });
-    }
-
-    await addResultRemark(
+    // 1. Create a ResultRemark entry (Primary history source for both flows)
+    await remarkService.addResultRemark(
       {
         resultId: recordId,
-        sourceType,
+        sourceType: modelType,
         remark: cleanedText,
-        section: 'Process'
-      }
+        section: currentStatus === 'DONE' || currentStatus === 'Done Result' ? 'Process' : 'Issue'
+      },
+      tx
     );
 
-    if (sourceType === 'RESULT') {
-      updated = await Result.findByPk(recordId, { include: includeRemarks });
-    } else if (sourceType === 'OMR') {
-      updated = await db.OMRReceivedDetails.findByPk(recordId);
-    } else {
-      updated = await db.CbcsOMRReceivedDetails.findByPk(recordId);
+
+    // 2. If it's a standard Result model, we also save to Remark table for consistency
+    if (modelType === 'RESULT') {
+      await db.Remark.create({
+        resultId: recordId,
+        text: cleanedText,
+        role: resolvedRole
+      }, { transaction: tx });
     }
 
-    return res.status(201).json({ success: true, data: updated });
+    // 3. Update status to "Issues Raised" ONLY if it's not a Done -> Process move
+    if (currentStatus !== 'DONE' && currentStatus !== 'Done Result') {
+      record.status = 'Issues Raised';
+      await record.save({ transaction: tx });
+    }
+
+    await tx.commit();
+    return res.status(200).json({ success: true, message: 'Remark added successfully' });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: 'Failed to append remark',
-      details: process.env.NODE_ENV === 'development' ? error.message : undefined
-    });
+    if (tx) await tx.rollback();
+    console.error('Add remark error:', error);
+    return res.status(500).json({ success: false, message: error.message });
   }
 };
+
+
+
 export const checkResult = async (req, res) => {
   try {
     const { rollNumber, enrollmentNumber } = req.query;
@@ -701,7 +677,7 @@ export const raiseIssue = async (req, res) => {
       if (modelType === 'RESULT') remarkData.resultId = id;
 
       await Remark.create(remarkData, { transaction: tx });
-      await addResultRemark(
+      await remarkService.addResultRemark(
         {
           resultId: record.id,
           sourceType: modelType,
@@ -710,6 +686,7 @@ export const raiseIssue = async (req, res) => {
         },
         tx
       );
+
     });
 
     return res.status(200).json({ success: true, message: 'Issue raised successfully' });
@@ -741,12 +718,15 @@ export const resolveIssue = async (req, res) => {
       }
 
       const trimmedRemark = remark ? String(remark).trim() : "";
-      if (trimmedRemark === "") return;
+      // Ensure we have a valid remark to avoid notNull violations
+      const finalRemarkText = trimmedRemark || "Issue Raised";
+      
       console.log("Result ID:", resultId);
-      console.log("Remark:", trimmedRemark);
+      console.log("Remark:", finalRemarkText);
 
       const currentStatus = String(record.status || '').trim().toLowerCase();
-      if (currentStatus === 'done' || currentStatus.includes('done')) return;
+      // If already done, we don't move it back to issue
+      if (currentStatus === 'done' || currentStatus === 'done result') return;
 
       // 1. Find courseId (Required for result_issues table)
       const courseName = record.courseName || record.className;
@@ -756,10 +736,10 @@ export const resolveIssue = async (req, res) => {
         transaction: tx
       });
 
-      // 2. Create ResultIssue entry (STRICT fields only)
+      // 2. Create ResultIssue entry (Ensure remark is NEVER null)
       const issuePayload = {
         courseId: course ? course.id : null,
-        remark: trimmedRemark,
+        remark: finalRemarkText,
         status: 'Open'
       };
       if (modelType === 'RESULT') issuePayload.resultId = resultId;
@@ -767,31 +747,33 @@ export const resolveIssue = async (req, res) => {
       else if (modelType === 'CBCS_OMR') issuePayload.cbcsOmrReceivedId = resultId;
 
       const issue = await ResultIssue.create(issuePayload, { transaction: tx });
-
-      // 3. Move from process -> issue (done flow stays untouched)
-      await record.update({ status: "issue" }, { transaction: tx });
       
-      // 4. Add to Remark history
+      // 3. Move from process -> issue
+      await record.update({ status: "Issues Raised" }, { transaction: tx });
+      
+      // 4. Add to Remark history sources
       const remarkData = {
-        text: trimmedRemark,
-        role: 'RESULT_ADMIN',
+        text: finalRemarkText,
+        role: 'COORDINATOR',
         issueId: issue.id
       };
       if (modelType === 'RESULT') remarkData.resultId = resultId;
 
       await Remark.create(remarkData, { transaction: tx });
+      
+      // Essential: Add to ResultRemark which is our primary source for unified history
       await addResultRemark(
         {
           resultId: record.id,
           sourceType: modelType,
-          remark: trimmedRemark,
+          remark: finalRemarkText,
           section: 'Issue'
         },
         tx
       );
     });
 
-    return res.status(200).json({ success: true, message: 'Processed successfully' });
+    return res.status(200).json({ success: true, message: 'Issue raised successfully' });
   } catch (error) {
     console.error("🔥 [resolveIssue] ERROR:", error);   
     const status = error.message === 'Result not found' ? 404 : 500;
@@ -804,24 +786,61 @@ export const resolveIssue = async (req, res) => {
   }
 };
 
-// Delete a result record (deletes from omr_received_details — the source for processList/doneList)
+
+// Delete a result record (properly handles all 3 possible source tables)
 export const deleteResult = async (req, res) => {
+  const tx = await db.sequelize.transaction();
   try {
     const id = Number(req.params.id);
     if (!id || isNaN(id)) {
+      await tx.rollback();
       return res.status(400).json({ success: false, message: 'Invalid result ID' });
     }
 
-    // getAllResults fetches from omr_received_details — delete from the same table
-    const record = await db.OMRReceivedDetails.findByPk(id);
+    // Use helper to find record in any of the 3 models
+    const { record, modelType } = await findRecordInAnyModel(id, tx);
+
     if (!record) {
+      await tx.rollback();
       return res.status(404).json({ success: false, message: 'Result record not found' });
     }
 
-    await record.destroy();
+    console.log(`🗑️ Deleting ${modelType} record with ID: ${id}`);
+
+    // 1. Delete associated ResultRemarks
+    await ResultRemark.destroy({
+      where: { resultId: id, sourceType: modelType },
+      transaction: tx
+    });
+
+    // 2. Delete associated Remarks (if any)
+    if (modelType === 'RESULT') {
+      await Remark.destroy({
+        where: { resultId: id },
+        transaction: tx
+      });
+    }
+
+    // 3. Delete associated ResultIssues
+    const issueWhere = {};
+    if (modelType === 'RESULT') issueWhere.resultId = id;
+    else if (modelType === 'OMR') issueWhere.omrReceivedId = id;
+    else if (modelType === 'CBCS_OMR') issueWhere.cbcsOmrReceivedId = id;
+    
+    await ResultIssue.destroy({
+      where: issueWhere,
+      transaction: tx
+    });
+
+    // 4. Finally delete the record itself
+    await record.destroy({ transaction: tx });
+
+    await tx.commit();
     return res.status(200).json({ success: true, message: 'Result deleted successfully' });
   } catch (error) {
+    await tx.rollback();
     console.error('Delete result error:', error);
     return res.status(500).json({ success: false, message: error.message });
   }
 };
+

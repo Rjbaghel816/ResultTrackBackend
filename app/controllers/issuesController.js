@@ -1,4 +1,5 @@
 import db from '../models/index.js';
+import * as remarkService from '../services/remarkService.js';
 
 const { ResultIssue, ResultRemark, course: Course, Remark, Result } = db;
 
@@ -11,9 +12,9 @@ const includeIssueRemarks = [
   }
 ];
 
-const sortByNewest = (items = []) =>
-  [...items].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
-
+/**
+ * Identify the source result record for an issue
+ */
 const getIssueSource = (issue) => {
   if (issue?.resultId) return { resultId: Number(issue.resultId), sourceType: 'RESULT' };
   if (issue?.omrReceivedId) return { resultId: Number(issue.omrReceivedId), sourceType: 'OMR' };
@@ -21,52 +22,7 @@ const getIssueSource = (issue) => {
   return { resultId: null, sourceType: null };
 };
 
-const addResultRemark = async (
-  { resultId, sourceType, remark, section = 'Issue' },
-  transaction
-) => {
-  const cleaned = String(remark || '').trim();
-  if (!cleaned || !resultId || !sourceType) return null;
-  console.log("Result ID:", resultId);
-  console.log("Remark:", cleaned);
-  return ResultRemark.create(
-    { resultId, sourceType, section, remark: cleaned },
-    { transaction }
-  );
-};
 
-const fetchResultRemarkHistory = async (resultId, sourceType) => {
-  if (!resultId || !sourceType) return [];
-  const rows = await ResultRemark.findAll({
-    where: { resultId: Number(resultId), sourceType },
-    order: [['createdAt', 'DESC']]
-  });
-  return rows.map((r) => ({
-    id: r.id,
-    text: r.remark,
-    createdAt: r.createdAt,
-    section: r.section
-  }));
-};
-
-const withIssueRemarkHistory = (issueLike) => {
-  const plain = issueLike?.toJSON ? issueLike.toJSON() : issueLike;
-  const remarkHistory = sortByNewest(
-    (plain?.remarkHistory || []).map((r) => ({
-      id: r.id,
-      text: r.text || r.remark,
-      role: r.role,
-      createdAt: r.createdAt,
-      section: r.section || (plain?.status === 'Resolved' ? 'Resolved' : 'Issue')
-    }))
-  );
-
-  return {
-    ...plain,
-    remarkHistory,
-    remarks: remarkHistory
-  };
-};
 
 export const getAllIssues = async (req, res) => {
   try {
@@ -96,11 +52,18 @@ export const getAllIssues = async (req, res) => {
           required: false
         },
         {
+          model: db.CbcsOMRReceivedDetails,
+          as: 'cbcsOmrDetail',
+          attributes: ['id', 'courseName', 'session'],
+          required: false
+        },
+        {
           model: Remark,
           as: 'remarks',
           attributes: ['id', 'text', 'role', 'createdAt'],
           required: false
         }
+
       ],
       order: [['createdAt', 'DESC']]
     });
@@ -113,8 +76,8 @@ export const getAllIssues = async (req, res) => {
 
     const issuesWithDisplayFields = await Promise.all(issues.map(async (issue) => {
       const source = getIssueSource(issue);
-      const remarkHistory = await fetchResultRemarkHistory(source.resultId, source.sourceType);
-      const plain = withIssueRemarkHistory({ ...issue.toJSON(), remarkHistory });
+      const plain = await remarkService.withIssueRemarkHistory(issue);
+
 
       return {
         ...plain,
@@ -122,15 +85,18 @@ export const getAllIssues = async (req, res) => {
           plain.course?.courseName ||
           plain.result?.course ||
           plain.omrDetail?.courseName ||
+          plain.cbcsOmrDetail?.courseName ||
           plain.courseName ||
           null,
         session:
           plain.course?.session ||
           plain.result?.session ||
           plain.omrDetail?.session ||
+          plain.cbcsOmrDetail?.session ||
           plain.session ||
           null,
       };
+
     }));
 
     return res.status(200).json({
@@ -179,14 +145,9 @@ export const getIssueById = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      data: withIssueRemarkHistory({
-        ...issue.toJSON(),
-        remarkHistory: await fetchResultRemarkHistory(
-          getIssueSource(issue).resultId,
-          getIssueSource(issue).sourceType
-        )
-      })
+      data: await remarkService.withIssueRemarkHistory(issue)
     });
+
   } catch (error) {
     console.error('Get issue by ID error:', error);
     return res.status(500).json({
@@ -244,7 +205,7 @@ export const updateIssue = async (req, res) => {
         text: trimmedReplyRemark,
         role: 'RESULT_ADMIN'
       });
-      await addResultRemark(
+      await remarkService.addResultRemark(
         {
           resultId: source.resultId,
           sourceType: source.sourceType,
@@ -252,6 +213,7 @@ export const updateIssue = async (req, res) => {
           section: status === 'Resolved' ? 'Resolved' : 'Issue'
         }
       );
+
     }
 
     // Move linked record back to process on resolve (issue -> process only).
@@ -298,11 +260,9 @@ export const updateIssue = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: 'Issue updated successfully',
-      data: withIssueRemarkHistory({
-        ...updatedIssue.toJSON(),
-        remarkHistory: await fetchResultRemarkHistory(source.resultId, source.sourceType)
-      })
+      data: await remarkService.withIssueRemarkHistory(updatedIssue)
     });
+
   } catch (error) {
     console.error('Update issue error:', error);
     return res.status(500).json({
@@ -339,6 +299,19 @@ export const createIssue = async (req, res) => {
       role: 'COORDINATOR'
     });
 
+    // Also store in ResultRemark for unified history (matching other flows)
+    const source = getIssueSource(issue);
+    if (source.resultId && source.sourceType) {
+      await remarkService.addResultRemark({
+        resultId: source.resultId,
+        sourceType: source.sourceType,
+        remark: String(remark).trim(),
+        section: 'Issue'
+      });
+    }
+
+
+
     const issueWithResult = await ResultIssue.findByPk(issue.id, {
       include: [
         {
@@ -353,8 +326,9 @@ export const createIssue = async (req, res) => {
     return res.status(201).json({
       success: true,
       message: 'Issue created successfully',
-      data: withIssueRemarkHistory(issueWithResult)
+      data: await remarkService.withIssueRemarkHistory(issueWithResult)
     });
+
   } catch (error) {
     console.error('Create issue error:', error);
     return res.status(500).json({

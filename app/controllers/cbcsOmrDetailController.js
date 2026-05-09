@@ -1,37 +1,45 @@
 import db from '../models/index.js';
+import * as xlsx from 'xlsx';
 
 const { CbcsomrSendingDetails: CbcsOMRSendingDetails, Cbcscourse: CbcsCourse } = db;
 
 // ✅ Bulk Add Courses
 export const CbcsbulkAddCourses = async (req, res) => {
   try {
-    const coursesData = req.body;
+    let coursesData = [];
 
-    // Validate input is an array
-    if (!Array.isArray(coursesData)) {
-      return res.status(400).json({
-        error: true,
-        message: 'Expected an array of courses'
-      });
+    // Check if file is uploaded
+    if (req.file) {
+      const workbook = xlsx.read(req.file.buffer, { type: 'buffer' });
+      const sheetName = workbook.SheetNames[0];
+      const sheet = workbook.Sheets[sheetName];
+      
+      // Get raw data as array of arrays (no headers), use raw: false to get formatted text
+      const rows = xlsx.utils.sheet_to_json(sheet, { header: 1, raw: false });
+
+      coursesData = rows
+        .filter(row => row.length >= 3 && row[0] && row[1] && row[2]) // Ignore empty or incomplete rows
+        .map(row => ({
+          courseName: String(row[0]).trim(),
+          session: String(row[1]).trim(),
+          date: String(row[2]).trim()
+        }));
+    } else {
+      coursesData = req.body;
     }
 
-    // Validate each course has required fields
-    const invalidCourses = coursesData.filter(course =>
-      !course.courseName || !course.session || !course.date
-    );
-
-    if (invalidCourses.length > 0) {
+    // Validate input is an array
+    if (!Array.isArray(coursesData) || coursesData.length === 0) {
       return res.status(400).json({
         error: true,
-        message: 'All courses must have courseName, session, and date',
-        invalidCourses
+        message: 'No valid course data found'
       });
     }
 
     // Use transaction for atomic operations
     const result = await db.sequelize.transaction(async (t) => await CbcsCourse.bulkCreate(coursesData, {
       transaction: t,
-      validate: true, // Ensure validation runs for each record
+      validate: false, // Skip header validation/Joi as requested
       returning: true
     }));
 
@@ -50,6 +58,7 @@ export const CbcsbulkAddCourses = async (req, res) => {
     });
   }
 };
+
 
 // ✅ Add OMR Sending Details
 export const CbcsaddOMRSendingDetails = async (req, res) => {

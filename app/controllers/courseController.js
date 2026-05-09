@@ -1,4 +1,5 @@
 import db from '../models/index.js';
+import * as xlsx from 'xlsx';
 
 const { course: Course, omrSendingDetails: OMRSendingDetails } = db;
 
@@ -105,31 +106,39 @@ export const deleteCourse = async (req, res) => {
 // Bulk add courses
 export const bulkAddCourses = async (req, res) => {
   try {
-    const coursesData = req.body;
+    let coursesData = [];
 
-    if (!Array.isArray(coursesData)) {
-      return res.status(400).json({
-        error: true,
-        message: 'Expected an array of courses'
-      });
+    // Check if file is uploaded
+    if (req.file) {
+      const workbook = xlsx.read(req.file.buffer, { type: 'buffer' });
+      const sheetName = workbook.SheetNames[0];
+      const sheet = workbook.Sheets[sheetName];
+      
+      // Get raw data as array of arrays (no headers), use raw: false to get formatted text
+      const rows = xlsx.utils.sheet_to_json(sheet, { header: 1, raw: false });
+
+      coursesData = rows
+        .filter(row => row.length >= 3 && row[0] && row[1] && row[2]) // Ignore empty or incomplete rows
+        .map(row => ({
+          courseName: String(row[0]).trim(),
+          session: String(row[1]).trim(),
+          date: String(row[2]).trim()
+        }));
+    } else {
+      coursesData = req.body;
     }
 
-    const invalidCourses = coursesData.filter(course =>
-      !course.courseName || !course.session || !course.date
-    );
-
-    if (invalidCourses.length > 0) {
+    if (!Array.isArray(coursesData) || coursesData.length === 0) {
       return res.status(400).json({
         error: true,
-        message: 'All courses must have courseName, session, and date',
-        invalidCourses
+        message: 'No valid course data found'
       });
     }
 
     const result = await db.sequelize.transaction(async (t) =>
       await Course.bulkCreate(coursesData, {
         transaction: t,
-        validate: true,
+        validate: false,
         returning: true
       })
     );
@@ -148,6 +157,7 @@ export const bulkAddCourses = async (req, res) => {
     });
   }
 };
+
 
 // Add OMR sending details
 export const addOMRSendingDetails = async (req, res) => {

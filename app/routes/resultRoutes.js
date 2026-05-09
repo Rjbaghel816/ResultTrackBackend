@@ -76,6 +76,8 @@ router.post("/:id/start-processing", async (req, res) => {
       if (modelType === 'RESULT') remarkData.resultId = id;
 
       await Remark.create(remarkData);
+      
+      // Essential: Unify with ResultRemark (our primary history source)
       await ResultRemark.create({
         resultId: Number(id),
         sourceType: modelType,
@@ -83,6 +85,7 @@ router.post("/:id/start-processing", async (req, res) => {
         remark: cleanedRemark
       });
     }
+
 
     console.log(`✅ SUCCESSFULLY moved ${modelType} record to processing:`, id);
     return res.json({ success: true, message: "Moved to processing", record });

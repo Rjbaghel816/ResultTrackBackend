@@ -39,7 +39,13 @@ export default (sequelize, Sequelize) => {
     }
   }, {
     tableName: 'result_issues',
-    timestamps: true
+    timestamps: true,
+    indexes: [
+      { fields: ['resultId'] },
+      { fields: ['omrReceivedId'] },
+      { fields: ['cbcsOmrReceivedId'] },
+      { fields: ['courseId'] }
+    ]
   });
 
   return ResultIssue;
